@@ -1,0 +1,5 @@
+node_modules
+dist
+# photos privées de la chambre : jamais dans le dépôt public
+Territoire image
+*.HEIC

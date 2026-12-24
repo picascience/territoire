@@ -1,0 +1,111 @@
+# Modélise les cinq robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie>
+# Chaque pièce est placée par rapport à son articulation ; le jeu assemble et anime. Avant = -Z, Y vers le haut.
+import bpy, bmesh, sys, os, math
+from mathutils import Vector, Matrix
+OUT = os.path.abspath(sys.argv[sys.argv.index('--') + 1]); os.makedirs(OUT, exist_ok=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+P = lambda x, y, z: Vector((x, -z, y)); G = {}; CUR = ['', '']
+def add(bm, m, bev=0, seg=2, rot=None, at=None, mir=False):
+    if bev: bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_face_angle(0) > .5], offset=bev, segments=seg, profile=.6, affect='EDGES', clamp_overlap=True)
+    if rot: bm.transform(Matrix.Rotation(rot[0], 4, 'X') @ Matrix.Rotation(-rot[2], 4, 'Y') @ Matrix.Rotation(rot[1], 4, 'Z'))
+    if at: bm.transform(Matrix.Translation(P(*at)))
+    sides = CUR[1] if isinstance(CUR[1], tuple) else (CUR[1],)
+    for i, s in enumerate(sides):
+        k = (CUR[0], s, m); q = G.setdefault(k, bmesh.new()); b2 = bm.copy()
+        if s.endswith('G') and len(sides) == 2: b2.transform(Matrix.Diagonal((-1, 1, 1, 1))); bmesh.ops.reverse_faces(b2, faces=b2.faces[:])
+        me = bpy.data.meshes.new('t'); b2.to_mesh(me); q.from_mesh(me); bpy.data.meshes.remove(me); b2.free()
+    bm.free()
+def box(m, w, h, d, at=(0, 0, 0), rot=None, bev=.012, top=(1, 1), shift=0, seg=2):
+    """boîte ; top = rétrécissement du haut (largeur, profondeur), shift = avance du haut"""
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts:
+        u = v.co.z > 0; v.co = Vector((v.co.x * w * (top[0] if u else 1), v.co.y * d * (top[1] if u else 1) + (shift if u else 0), v.co.z * h))
+    add(bm, m, bev, seg, rot, at)
+def cyl(m, r, h, at=(0, 0, 0), ax='x', r2=None, seg=20, bev=.006):
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)
+    add(bm, m, bev, 1, {'x': (0, 0, math.pi / 2), 'y': None, 'z': (math.pi / 2, 0, 0)}[ax], at)
+def ring(m, R, r, at=(0, 0, 0), ax='z', seg=28, s2=6, arc=1):
+    bm = bmesh.new(); V = []; n = seg if arc == 1 else seg + 1
+    for i in range(n):
+        a = i / seg * math.tau * arc; V.append([bm.verts.new(((R + r * math.cos(b / s2 * math.tau)) * math.cos(a), (R + r * math.cos(b / s2 * math.tau)) * math.sin(a), r * math.sin(b / s2 * math.tau))) for b in range(s2)])
+    for i in range(seg):
+        a, b = V[i], V[(i + 1) % n]
+        for j in range(s2): bm.faces.new((a[j], b[j], b[(j + 1) % s2], a[(j + 1) % s2]))
+    add(bm, m, 0, 0, {'x': (0, 0, math.pi / 2), 'y': None, 'z': (math.pi / 2, 0, 0)}[ax], at)
+def gem(m, r, h, at, n=8, ax='z'):
+    bm = bmesh.new(); a = [bm.verts.new((r * math.cos((i + .5) / n * math.tau), r * math.sin((i + .5) / n * math.tau), 0)) for i in range(n)]; b = [bm.verts.new((r * .6 * math.cos((i + .5) / n * math.tau), r * .6 * math.sin((i + .5) / n * math.tau), h)) for i in range(n)]
+    for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(b); add(bm, m, 0, 0, (math.pi / 2, 0, 0) if ax == 'z' else None, at)
+def part(r, p): CUR[0], CUR[1] = r, p
+S = {}
+def robot(r, k):
+    """k : carrure, bras, poing, jambe"""
+    W, A, F, L = k['W'], k['A'], k['F'], k['L']; S[r] = dict(epaule=.30 * W, carrure=W, hanche=.125 * (W * .5 + .5))
+    part(r, 'bassin'); box('sombre', .25 * W, .15, .19, (0, .0, 0), bev=.025); box('base', .13, .17, .07, (0, -.03, -.10), bev=.015, top=(1.5, 1)); box('base', .12, .13, .06, (0, -.0, .10), bev=.015)
+    for s in (-1, 1): box('base', .05, .15, .17, (s * .135 * W, .01, 0), (0, 0, s * .18), .014)
+    cyl('metal', .075, .10, (0, .10, 0), 'y')
+    part(r, 'torse')
+    for i in range(3): cyl('sombre' if i % 2 else 'metal', .098 - i * .004, .045, (0, .03 + i * .045, 0), 'y', bev=.01)
+    box('base', .40 * W, .30, .25, (0, .31, 0), bev=.035, top=(1.18, .92), seg=3); box('sombre', .30 * W, .13, .20, (0, .155, 0), bev=.03, top=(1.2, 1.1))
+    for s in (-1, 1): box('accent', .15 * W, .15, .05, (s * .105 * W, .355, -.125), (.12, s * -.10, 0), .014, top=(1.1, 1)); box('sombre', .012, .20, .02, (s * .195 * W, .30, -.120), None, .003); cyl('metal', .072, .10, (s * .245 * W, .42, 0), 'x')
+    box('sombre', .26 * W, .26, .12, (0, .32, .15), bev=.025)
+    for s in (-1, 1): cyl('metal', .045, .22, (s * .085, .29, .225), 'y', bev=.01); cyl('sombre', .040, .06, (s * .085, .155, .225), 'y', r2=.030); cyl('lumiere', .028, .012, (s * .085, .123, .225), 'y')
+    for i in range(4): box('sombre', .12, .010, .02, (0, .20 + i * .024, -.116 + i * .001), bev=.002)
+    cyl('sombre', .05, .09, (0, .50, 0), 'y')
+    part(r, ('brasD', 'brasG')); cyl('metal', .062, .12, (0, 0, 0), 'x'); cyl('sombre', .043 * A, .20, (0, -.13, 0), 'y'); box('base', .105 * A, .17, .115 * A, (.012, -.14, 0), bev=.02, top=(1.12, 1.1)); cyl('metal', .048 * A, .10 * A, (0, -.28, 0), 'x')
+    part(r, ('avantD', 'avantG')); cyl('sombre', .038 * A, .10, (0, -.05, 0), 'y'); box('base', .10 * A, .19, .11 * A, (0, -.14, 0), bev=.022, top=(1.12, 1.16)); box('accent', .02, .15, .07 * A, (.054 * A, -.14, 0), bev=.006); cyl('metal', .04 * A, .03, (0, -.245, 0), 'y')
+    f = F; box('sombre', .080 * f, .085 * f, .05 * f, (0, -.30 - .012 * f, 0), bev=.012)
+    box('base', .076 * f, .06 * f, .018 * f, (0, -.30 - .012 * f, .028 * f), bev=.006)
+    for i in range(4): x = (-.030 + i * .020) * f; box('metal', .016 * f, .042 * f, .020 * f, (x, -.30 - .070 * f, .006 * f), (.25, 0, 0), .004); box('sombre', .015 * f, .036 * f, .018 * f, (x, -.30 - .092 * f, -.014 * f), (1.25, 0, 0), .004); box('metal', .015 * f, .026 * f, .017 * f, (x, -.30 - .074 * f, -.036 * f), (2.5, 0, 0), .004)
+    box('metal', .018 * f, .045 * f, .02 * f, (-.046 * f, -.30 - .02 * f, -.022 * f), (.6, 0, .5), .005); box('sombre', .017 * f, .036 * f, .018 * f, (-.040 * f, -.30 - .05 * f, -.040 * f), (.9, 0, -.2), .004)
+    part(r, ('cuisseD', 'cuisseG')); cyl('metal', .06, .10, (0, 0, 0), 'x'); cyl('sombre', .05, .30, (0, -.18, 0), 'y'); box('base', .125 * L, .24, .15 * L, (.006, -.17, -.005), bev=.026, top=(1.12, 1.1)); box('accent', .06, .10, .02, (.0, -.15, -.083 * L), bev=.006); cyl('metal', .052, .11, (0, -.40, 0), 'x')
+    part(r, ('jambeD', 'jambeG')); box('accent', .085, .09, .05, (0, .0, -.055), bev=.016); cyl('sombre', .042, .30, (0, -.18, .01), 'y'); box('base', .115 * L, .26, .135 * L, (0, -.19, .012), bev=.026, top=(1.1, 1.1), shift=0); box('sombre', .05, .16, .02, (0, -.19, .083 * L), bev=.005); cyl('metal', .035, .10, (0, -.36, 0), 'x')
+    part(r, ('piedD', 'piedG')); box('base', .115 * L, .075, .21, (0, -.035, -.03), bev=.02, top=(.78, .62), shift=-.02); box('sombre', .12 * L, .025, .23, (0, -.068, -.03), bev=.006)
+def tete(r, kind):
+    part(r, 'tete'); cyl('sombre', .052, .06, (0, .02, 0), 'y')
+    if kind == 'karim':   # cadran : lunette ronde dorée, bande lumineuse, aucune figure
+        box('base', .20, .20, .22, (0, .14, .01), bev=.05, seg=3, top=(.86, .9)); ring('accent', .088, .013, (0, .14, -.105)); cyl('sombre', .084, .02, (0, .14, -.104), 'z', seg=28); box('lumiere', .128, .016, .012, (0, .145, -.117), bev=.004)
+        for s in (-1, 1): cyl('accent', .035, .03, (s * .108, .14, .01), 'x')
+        box('accent', .02, .035, .15, (0, .25, .02), bev=.006)
+    if kind == 'sied':    # heaume de cuirasse, fente droite
+        box('base', .19, .22, .23, (0, .145, .005), bev=.045, seg=3, top=(.75, .8)); box('metal', .15, .10, .05, (0, .085, -.105), (-.25, 0, 0), .02, top=(1.15, 1)); box('sombre', .165, .035, .03, (0, .155, -.105), bev=.008); box('lumiere', .145, .012, .012, (0, .155, -.118), bev=.003); box('accent', .022, .06, .26, (0, .262, .02), bev=.008, top=(1, .8), shift=.03)
+        for s in (-1, 1): box('metal', .018, .13, .11, (s * .098, .12, -.02), (0, 0, s * .06), .008)
+    if kind == 'lame':    # masque en coin, deux lames vers l'arrière
+        box('base', .165, .20, .23, (0, .14, 0), bev=.03, top=(.7, .7), shift=-.03); box('sombre', .15, .06, .05, (0, .135, -.10), (.2, 0, 0), .012)
+        for s in (-1, 1): box('lumiere', .070, .010, .012, (s * .036, .142, -.127), (0, s * .15, s * -.28), .003); box('accent', .012, .06, .22, (s * .080, .21, .10), (.35, s * .12, 0), .004, top=(1, .35), shift=.05)
+    if kind == 'pole':    # sphère entre deux pôles
+        cyl('base', .095, .12, (0, .14, 0), 'y', r2=.08, bev=.03, seg=28); cyl('sombre', .1, .035, (0, .145, 0), 'y', seg=28); ring('lumiere', .099, .006, (0, .145, 0), 'y')
+        box('bleu', .03, .13, .10, (-.115, .17, .0), (0, 0, .15), .012); box('rouge', .03, .13, .10, (.115, .17, .0), (0, 0, -.15), .012)
+    if kind == 'piston':  # bloc trapu avec arceau
+        box('base', .20, .15, .22, (0, .10, .0), bev=.035, seg=3, top=(.9, .85)); box('sombre', .17, .055, .03, (0, .105, -.10), bev=.01); box('lumiere', .05, .026, .012, (-.04, .105, -.115), bev=.004); box('lumiere', .05, .026, .012, (.04, .105, -.115), bev=.004)
+        ring('metal', .115, .012, (0, .08, -.02), 'z', arc=.5); cyl('accent', .03, .04, (0, .19, .04), 'y')
+for r, k in dict(karim=dict(W=1, A=1, F=1, L=1), sied=dict(W=1.1, A=1.05, F=1.05, L=1.06), lame=dict(W=.88, A=.88, F=.95, L=.9), pole=dict(W=.95, A=.95, F=1.05, L=.95), piston=dict(W=1.26, A=1.3, F=1.75, L=1.2)).items(): robot(r, k); tete(r, r)
+# --- signes propres à chacun
+part('karim', 'torse'); ring('accent', .082, .013, (0, .33, -.150)); cyl('sombre', .078, .02, (0, .33, -.142), 'z', seg=28); gem('lumiere', .05, .028, (0, .33, -.152))
+for i in range(12): a = i / 12 * math.tau; box('accent', .006, .014, .008, (.067 * math.sin(a), .33 + .067 * math.cos(a), -.153), (0, 0, a), .001)
+part('karim', ('brasD', 'brasG')); box('accent', .13, .10, .16, (.035, .035, 0), (0, 0, -.35), .03, top=(.7, .75)); part('karim', ('avantD', 'avantG')); ring('accent', .062, .010, (0, -.215, 0), 'y'); gem('lumiere', .024, .018, (0, -.15, -.060), 6)
+part('sied', ('brasD', 'brasG')); box('accent', .17, .05, .22, (.05, .055, 0), (0, 0, -.45), .016); box('base', .16, .05, .20, (.075, .005, 0), (0, 0, -.6), .016); box('metal', .15, .04, .18, (.092, -.045, 0), (0, 0, -.75), .012)
+part('sied', 'avantG'); box('base', .035, .34, .26, (-.09, -.13, 0), None, .02, top=(1, .8)); box('accent', .02, .24, .16, (-.110, -.13, 0), None, .012); cyl('metal', .04, .03, (-.122, -.13, 0), 'x')
+part('sied', 'avantD'); box('sombre', .06, .15, .05, (0, -.14, -.085), None, .010)
+for i in range(3): cyl('metal', .010, .13, (-.018 + i * .018, -.17, -.108), 'y', seg=10, bev=0)
+part('sied', 'torse'); box('metal', .10, .12, .03, (0, .33, -.150), None, .012, top=(1.2, 1)); gem('lumiere', .026, .012, (0, .335, -.166), 6); box('metal', .12, .20, .10, (.12, .42, .20), (.3, 0, -.25), .015)
+for i in range(4): cyl('accent', .008, .26, (.08 + i * .024, .53, .23), 'y', seg=8, bev=0)
+part('lame', ('avantD', 'avantG')); box('metal', .012, .36, .06, (.062, -.10, .03), (-.10, 0, 0), .004, top=(1, .15), shift=-.03); box('lumiere', .006, .30, .008, (.070, -.10, -.004), (-.10, 0, 0), .001); part('lame', ('brasD', 'brasG')); box('accent', .10, .06, .15, (.03, .045, 0), (0, 0, -.5), .012, top=(.4, .6), shift=.03)
+part('lame', 'torse'); box('lumiere', .012, .15, .012, (0, .33, -.140), None, .003); box('accent', .16, .03, .03, (0, .43, -.12), None, .008); part('lame', ('jambeD', 'jambeG')); box('metal', .010, .22, .05, (0, -.16, .10), (.12, 0, 0), .003, top=(1, .2))
+part('pole', 'torse'); ring('metal', .085, .014, (0, .33, -.140)); gem('bleu', .035, .03, (-.030, .33, -.145), 8); gem('rouge', .035, .03, (.030, .33, -.145), 8)
+for nm, c in (('avantG', 'bleu'), ('avantD', 'rouge')):
+    part('pole', nm)
+    for i in range(4): ring(c if i % 2 else 'metal', .070, .011, (0, -.08 - i * .038, 0), 'y')
+    cyl('lumiere', .018, .02, (0, -.15, -.060), 'z')
+part('pole', ('brasD', 'brasG')); cyl('accent', .075, .09, (.02, .02, 0), 'x', bev=.02)
+part('piston', ('avantD', 'avantG')); cyl('metal', .030, .20, (.075, -.13, 0), 'y'); cyl('accent', .044, .09, (.075, -.06, 0), 'y'); cyl('metal', .030, .20, (-.075, -.13, 0), 'y'); cyl('accent', .044, .09, (-.075, -.06, 0), 'y'); box('accent', .145, .055, .03, (0, -.41, -.055), None, .01); box('lumiere', .11, .012, .012, (0, -.41, -.073), None, .003)
+part('piston', ('brasD', 'brasG')); box('accent', .17, .12, .21, (.05, .045, 0), (0, 0, -.3), .035, top=(.75, .8)); part('piston', 'torse'); cyl('sombre', .06, .03, (0, .33, -.14), 'z'); cyl('lumiere', .035, .02, (0, .33, -.152), 'z')
+for s in (-1, 1): cyl('metal', .030, .20, (s * .17, .55, .15), 'y'); cyl('sombre', .024, .02, (s * .17, .655, .15), 'y')
+tot = 0
+for (r, p, m), bm in G.items():
+    bmesh.ops.triangulate(bm, faces=bm.faces[:]); me = bpy.data.meshes.new(f'{r}.{p}.{m}'); bm.to_mesh(me); tot += len(me.polygons); o = bpy.data.objects.new(f'{r}-{p}-{m}', me); bpy.context.collection.objects.link(o)
+    for q in me.polygons: q.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(38))
+print('TRIS', tot)
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'robots.glb'), export_format='GLB', export_materials='NONE', export_texcoords=False, export_apply=True, export_animations=False)
+print('OK', os.path.getsize(os.path.join(OUT, 'robots.glb')), S)
