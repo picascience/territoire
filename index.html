@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Territoire</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b1716">
+<meta name="description" content="Territoire : un jeu de tir à la première personne entre robots miniatures, dans une chambre. Seul ou entre amis, sur téléphone et PC.">
+<link rel="icon" href="icone.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">  <script type="module" crossorigin src="./assets/index-B_j1lCHP.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-UpK-ZX4C.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="charge"><b>Territoire</b><i><u></u></i><span>On range la chambre…</span></div>
+
+<main id="menu" hidden>
+  <header><h1>Territoire</h1><label class="nom">Ton nom<input id="nom" maxlength="14" autocomplete="off" spellcheck="false"></label></header>
+  <section id="fiche" aria-live="polite"></section>
+  <nav id="persos" role="radiogroup" aria-label="Choisis ton robot"></nav>
+  <div class="actions"><button id="bsolo" class="gros">Jouer contre des robots</button><button id="bcree">Créer un salon</button><button id="brejoint">Rejoindre un ami</button><button id="bopt" class="lien">Réglages</button><button id="baide" class="lien">Commandes</button></div>
+</main>
+
+<div id="tiroir" hidden><section class="feuille" role="dialog" aria-modal="true"><button class="fermer" aria-label="Fermer">×</button><div id="contenu"></div></section></div>
+
+<div id="hud" hidden>
+  <div id="viseur"><i></i><i></i><i></i><i></i><b></b><svg id="rythme" viewBox="-50 -50 100 100"><circle r="20"/><circle id="ry" r="44"/></svg></div>
+  <div id="touche"></div><div id="dirs"></div><div id="nombres"></div>
+  <div id="haut"><div id="score"></div><div id="chrono"></div></div><div id="fil" aria-live="polite"></div>
+  <div id="bas"><div class="jv"><span id="pv">100</span><div class="barre vie"><u></u><i></i></div><div class="barre vol"><i></i></div><small>Vol</small></div></div>
+  <div id="tech"><div class="t" id="t1"><b></b><span></span><kbd></kbd></div><div class="t" id="t2"><b></b><span></span><kbd></kbd></div><div class="t ter" id="t3"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle id="ja" cx="50" cy="50" r="45" pathLength="100"/></svg><b></b><span>Territoire</span><kbd>R</kbd></div></div>
+  <div id="alerte"></div><div id="mortm" hidden></div>
+  <div id="titre" hidden><small>Extension du territoire</small><strong></strong><em></em></div>
+  <div id="tact" hidden><div id="zg"></div><div id="zd"></div><div id="stick"><i></i></div><button id="bt" aria-label="Tirer"></button><button id="bs" aria-label="Sauter, maintenir pour voler"></button><button id="be" aria-label="Esquiver"></button><button id="b1"></button><button id="b2"></button><button id="b3"></button></div>
+  <button id="pause" aria-label="Pause"></button><div id="tab" hidden></div>
+</div>
+<div id="tourne">Tourne ton téléphone : c'est plus confortable à l'horizontale.</div>
+</body></html>
