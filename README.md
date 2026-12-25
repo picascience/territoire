@@ -10,9 +10,11 @@ Un jeu de tir à la première personne entre robots miniatures, dans une chambre
 2. Les amis ouvrent le lien et appuient sur « Entrer ».
 3. L'hôte choisit le mode, les robots ajoutés, le score à atteindre, puis lance la partie.
 
+Trois modes : chacun pour soi, en équipes, cache-cache.
+
 Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est son appareil qui arbitre.
 
-## Les cinq robots
+## Les huit robots
 
 | Robot | Tir | Technique 1 | Technique 2 | Extension du territoire |
 | --- | --- | --- | --- | --- |
@@ -21,16 +23,23 @@ Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est 
 | Lame, la Découpe | Entaille | Quadrillage | Coupe nette | L'Atelier des Mille Coupes |
 | Pôle, l'Aimant | Rivets | Deux pôles | Inversion | Le Grand Aimant |
 | Piston, le Cogneur | Coups de piston (Frappe parfaite au bon rythme) | Poing-grappin | Onde de choc | La Grande Presse |
+| Givre, le Glacial | Glaçons (ralentissent) | Blizzard | Armure de glace | Le Zéro Absolu |
+| Bobine, l'Électrique | Arc électrique | Foudre | Saut d'arc | La Cage de Foudre |
+| Ressort, le Bondissant | Billes qui rebondissent | Bond écrasant | Tremplin | Le Grand Rebond |
+
+Une voix annonce chaque territoire en japonais, avec un timbre et un traitement propres à chaque robot.
 
 Chaque territoire a sa parade, dure 9 secondes et se brise si son auteur prend assez de dégâts.
 
+## Cache-cache
+
+Les cachés ont 20 secondes pour trouver une planque, puis doivent tenir 150 secondes. Un robot trouvé devient chercheur. Les chercheurs ont un sonar, les cachés un leurre. Se plier (touche C ou bouton) permet de passer sous le lit et sous les meubles.
+
+Les trois tiroirs du bureau s'ouvrent par leur poignée : on y entre en sautant dans le trou.
+
 ## Commandes
 
-Elles sont dans le jeu, bouton « Commandes ». Maintenir le saut allume le jetpack, tant que la barre de vol n'est pas vide. La qualité d'image se règle dans « Réglages » : Économe, Équilibré, Beau, Ultra.
-
-## Respect du Coran
-
-Le Coran est posé sur le bureau. Une zone fermée, du sol au plafond, l'entoure : aucun robot n'y entre, aucun tir n'y passe, aucune trace ni technique ne s'y pose, et il est retiré de l'image pendant les territoires. `node tests/coran.mjs` le vérifie.
+Elles sont dans le jeu, bouton « Commandes ». Maintenir le saut allume le jetpack, tant que la barre de vol n'est pas vide. La qualité d'image se règle dans « Réglages » : Économe, Équilibré, Beau, Ultra. Sur téléphone, on choisit portrait, paysage ou automatique au premier lancement, puis dans les réglages.
 
 Il n'y a pas de musique, seulement des bruitages.
 
@@ -40,13 +49,14 @@ Il n'y a pas de musique, seulement des bruitages.
 npm install
 npm run dev
 npm run build
-node tests/equilibre.mjs 40 1    # équilibre entre les robots
-node tests/coran.mjs             # zone protégée
+node tests/equilibre.mjs 8 1     # équilibre entre les robots
+node tests/cache.mjs 24          # cache-cache, planques et tiroirs
 node tests/reseau.mjs            # partie à trois navigateurs (serveur de dev lancé)
+node tests/reseau.mjs cache       # la même chose en cache-cache
 ```
 
 La chambre et les robots sont modélisés et éclairés dans Blender par `outils/chambre.py` et `outils/robots.py`. Les photos d'origine ne sont pas dans le dépôt.
 
 ## Crédits
 
-Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.
+Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.

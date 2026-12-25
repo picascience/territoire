@@ -4,7 +4,7 @@
 import bpy, bmesh, sys, os, json, math, random
 from mathutils import Vector, Matrix, noise
 A = sys.argv[sys.argv.index('--') + 1:]; TEX, OUT = os.path.abspath(A[0]), os.path.abspath(A[1]); SPP = int(A[2]) if len(A) > 2 else 64; SIZE = int(A[3]) if len(A) > 3 else 2048
-random.seed(7); os.makedirs(OUT, exist_ok=True)
+LUE = float(os.environ.get('LUE', 1)); random.seed(7); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 X, Z, H = 1.475, 1.8, 2.5
 P = lambda x, y, z: Vector((x, -z, y))
@@ -20,11 +20,11 @@ def mat(n, col=(.8, .8, .8), tex=None, emit=0, rough=.6):
     m['col'] = list(col); MATS[n] = m; return m
 # peintures et matières (couleurs linéaires)
 mat('mur', (.78, .77, .74)); mat('plafond', (.74, .73, .71)); mat('papier', tex='papier'); mat('sol', tex='sol'); mat('tapis', tex='tapis'); mat('petit', tex='petit')
-mat('blanc', (.80, .79, .76)); mat('pvc', (.84, .85, .85)); mat('volet', (.42, .45, .44)); mat('noir', (.012, .012, .014)); mat('cuir', (.016, .016, .018)); mat('metal', (.35, .36, .37)); mat('alu', (.62, .62, .62))
+mat('blanc', (.80, .79, .76)); mat('pvc', (.84, .85, .85)); mat('volet', (.42, .45, .44)); mat('noir', (.012, .012, .014)); mat('cuir', tex='cuir'); mat('maille', tex='maille'); mat('couture', (.50, .49, .46)); mat('dechire', (.60, .59, .56)); mat('metal', (.35, .36, .37)); mat('alu', (.62, .62, .62))
 mat('couette', tex='couette'); mat('uni', tex='uni'); mat('oreiller', tex='oreiller'); mat('rideau', tex='rideau'); mat('sombre', (.05, .05, .06)); mat('ardoise', tex='ardoise'); mat('drap', (.72, .72, .70))
 mat('doudoune', (.008, .012, .045)); mat('ecran', (.02, .05, .12), emit=2.5); mat('touches', (.85, .85, .85), emit=.6); mat('tapisouris', (.50, .50, .51)); mat('bleu', (.0, .19, .72)); mat('vert', (.36, .50, .02)); mat('jaune', (.82, .66, .01)); mat('rouge', (.62, .03, .03)); mat('carton', (.40, .22, .09))
 mat('thevert', (.13, .47, .03)); mat('eau', (.55, .63, .66)); mat('bois', (.58, .36, .17)); mat('rgb', (.5, .1, .9), emit=9); mat('ampoule', (1, .97, .9), emit=1); mat('jean', (.12, .22, .38)); mat('tissu1', (.03, .05, .16)); mat('tissu2', (.62, .57, .46)); mat('tissu3', (.10, .14, .42)); mat('tissu4', (.33, .34, .36)); mat('sac', (.012, .012, .013)); mat('brique', (.33, .045, .02)); mat('coupe', (.01, .13, .08))
-mat('mushaf', (.20, .008, .014)); mat('mushafor', (.62, .40, .10)); mat('mushafpage', (.80, .72, .53)); mat('lettre', (.7, .7, .7))
+mat('or', (.62, .40, .10)); mat('creme', (.60, .54, .45)); mat('cadranvert', (.004, .13, .075)); mat('nuit', (.006, .010, .035)); mat('scotch', (.62, .44, .17)); mat('lueur', (.10, 1, .62), emit=3); mat('gemme', (.01, .34, .19)); mat('lettre', (.7, .7, .7))
 
 def fin(bm, n, m, uv=1.0, smooth=False, parent=None):
     me = bpy.data.meshes.new(n); bm.normal_update(); 
@@ -154,6 +154,9 @@ def coussin(x0, x1, y0, y1, z0, z1, m, rx=0):
     a = grid('coussin', 20, 20, f(1), m, (1, 1)); b = grid('coussinb', 20, 20, lambda u, v: f(-1)(1 - u, v), m)
     for q in (a, b): turn(q, (x1, y0, z0), 0, 0, rx)
 coussin(1.02, 1.42, .46, .62, -1.63, -.98, 'oreiller', .22)
+# rangements sous le lit
+turn(box('caisse', .60, .92, 0, .115, -1.62, -1.34, 'carton', .003), (.76, 0, -1.48), .12); turn(box('caisse2', -.42, -.18, 0, .10, -1.30, -1.08, 'bleu', .006), (-.3, 0, -1.19), -.2)
+for i in range(9): box('latte', bx0 + .05 + i * .22, bx0 + .12 + i * .22, .155, .165, bz0 + .02, bz1 - .02, 'bois', .002, 1)
 # couette : vraie simulation de tissu posée sur le lit
 def drape(n, m, cx, cz, sx, sz, yaw, y, frames, nx, nz, uv, cols, pin=-9):
     bm = bmesh.new(); L = bm.loops.layers.uv.new('UVMap'); V = []
@@ -182,8 +185,72 @@ pile(.72, 1.02, .50, -1.62, -1.30, [('noir', .05), ('noir', .04), ('drap', .025)
 # ---------- bureau ----------
 kx0, kx1, kz0, kz1, ky = .875, X - .005, -.785, .80, .74
 box('plateau', kx0, kx1, ky - .034, ky, kz0, kz1, 'blanc', .003)
-box('caisson', kx0 + .02, kx1, .03, ky - .034, kz0 + .003, kz0 + .42, 'blanc', .003)
-for i in range(4): box('tiroir', kx0 + .003, kx0 + .021, .06 + i * .162, .213 + i * .162, kz0 + .012, kz0 + .41, 'noir', .004); box('prisemain', kx0 + .001, kx0 + .004, .165 + i * .162, .195 + i * .162, kz0 + .13, kz0 + .29, 'metal', .001)
+# caisson à trois tiroirs : façades noires à encoche, intérieurs creux où l'on peut entrer
+TX, TC, TW, TH = kx0 + .003, kz0 + .21, .080, .108
+TIR = [(.045, .300, .052), (.349, .176, .357), (.529, .176, .537)]   # bas, hauteur, fond
+for a in ((kz0 + .003, kz0 + .018), (kz0 + .405, kz0 + .42)): box('joue', kx0 + .021, kx1, .0, ky - .034, a[0], a[1], 'blanc', .002)
+box('dosc', kx1 - .012, kx1, .0, ky - .034, kz0 + .018, kz0 + .405, 'blanc', 0); box('soclec', kx0 + .03, kx1, 0, .044, kz0 + .018, kz0 + .405, 'blanc', .002)
+def facade(y0, h):
+    zz0, zz1, y1, r = kz0 + .010, kz0 + .412, y0 + h, .018; R = .007
+    def arc(cx, cy, rr, a0, a1, n=7): return [(cx + rr * math.cos(a0 + (a1 - a0) * i / n), cy + rr * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+    pi = math.pi; pts = arc(zz0 + R, y0 + R, R, pi, 1.5 * pi) + arc(zz1 - R, y0 + R, R, 1.5 * pi, 2 * pi) + arc(zz1 - R, y1 - R, R, 0, .5 * pi)
+    pts += arc(TC + TW + R, y1 - R, R, .5 * pi, pi) + arc(TC + TW - r, y1 - TH + r, r, 0, -.5 * pi) + arc(TC - TW + r, y1 - TH + r, r, 1.5 * pi, pi) + arc(TC - TW - R, y1 - R, R, 0, .5 * pi) + arc(zz0 + R, y1 - R, R, .5 * pi, pi)
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new(P(TX, y, z)) for z, y in pts]); e = bmesh.ops.extrude_face_region(bm, geom=[f]); vs = [v for v in e['geom'] if isinstance(v, bmesh.types.BMVert)]; bmesh.ops.translate(bm, verts=vs, vec=P(.018, 0, 0)); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    ed = [q for q in bm.edges if len(q.link_faces) == 2 and q.calc_face_angle(0) > 1.2]; bmesh.ops.bevel(bm, geom=ed, offset=.0016, segments=2, profile=.5, affect='EDGES'); bmesh.ops.triangulate(bm, faces=[q for q in bm.faces if len(q.verts) > 4]); return fin(bm, 'facade', 'noir', 1.0, False)
+for i, (y0, h, fd) in enumerate(TIR):
+    facade(y0, h); top = y0 + h; box('fondt', kx0 + .020, kx1 - .014, fd - .007, fd, kz0 + .022, kz0 + .401, 'creme', 0)
+    for a in ((kz0 + .022, kz0 + .032), (kz0 + .391, kz0 + .401)): box('cote', kx0 + .021, kx1 - .02, fd, top - .022, a[0], a[1], 'blanc', .002)
+    box('arr', kx1 - .032, kx1 - .022, fd, top - .022, kz0 + .032, kz0 + .391, 'blanc', .002)
+    # peinture usée : arêtes de l'encoche et petits éclats
+    for k in range(6): z = TC + random.uniform(-.03, .065); q = random.uniform(.0004, .0022); box('usure', TX - .0003, TX + random.uniform(.003, .010), top - TH - q, top - TH + .0004, z, z + random.uniform(.002, .014), 'creme', 0)
+    for k in range(8): z, y = kz0 + random.uniform(.03, .39), y0 + random.uniform(.01, h - TH - .01); box('eclat', TX - .0004, TX + .001, y, y + random.uniform(.0008, .003), z, z + random.uniform(.0007, .0022), 'creme', 0)
+box('usure2', TX - .0003, TX + .012, .3446, .3455, TC + TW + .012, kz0 + .405, 'bois', 0)
+# ---------- dans les tiroirs : ce qu'on fabrique ensemble ----------
+def pose(obs, x, y, z, yaw=0, pitch=0, roll=0):
+    for o in obs: o.data.transform(Matrix.Translation(P(x, y, z)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'X') @ Matrix.Rotation(roll, 4, 'Y'))
+def montre(x, y, z, yaw, cadran, boitier, bracelet, r=.021, etoiles=False):
+    # boîtier debout, cadran vers -X, bracelet refermé derrière
+    L = [lathe('boitier', 0, 0, 0, [(0, -.004), (r, -.004), (r + .002, .000), (r + .002, .005), (r - .002, .008), (r - .003, .0066)], boitier, 32), lathe('cadran', 0, .0062, 0, [(r - .003, 0), (0, .0002)], cadran, 32), lathe('couronne', 0, 0, 0, [(0, .006), (.003, .006), (.003, 0)], boitier, 10)]
+    L[2].data.transform(Matrix.Translation(P(0, .002, r)) @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Translation(P(0, 0, 0)))
+    for i in range(12):
+        a = i / 12 * math.tau; q = box('index', -.0006, .0006, .0064, .0070, r - .0085, r - .0045, 'or' if cadran == 'cadranvert' else 'couture', 0); q.data.transform(Matrix.Rotation(a, 4, 'Z')); L.append(q)
+    for a, l, w in ((2.2, r * .5, .0011), (.55, r * .72, .0008)): q = box('aiguille', -w, w, .0072, .0077, -.002, l, 'couture', 0); q.data.transform(Matrix.Rotation(a, 4, 'Z')); L.append(q)
+    if etoiles:
+        for i in range(26): a, d = random.uniform(0, 6.28), r * .82 * random.random() ** .5; w = random.uniform(.0003, .0007); L.append(box('astre', d * math.cos(a) - w, d * math.cos(a) + w, .0064, .0068, d * math.sin(a) - w, d * math.sin(a) + w, 'couture', 0))
+    n, bw = 40, .0095; H2, D2 = .026, .030
+    def b(ep):
+        def g(u, v):
+            a = .62 + u * (math.tau - 1.24); return ((H2 + ep) * math.cos(a), -.028 + (D2 + ep) * math.cos(a) * .0 + (D2 + ep) * math.cos(a), bw * (2 * v - 1) * (1 - .15 * math.sin(a / 2)))
+        return lambda u, v: ((H2 + ep) * math.sin(.62 + u * (math.tau - 1.24)), -.029 + (D2 + ep) * math.cos(.62 + u * (math.tau - 1.24)), bw * (2 * v - 1))
+    L += [grid('bracelet', n, 3, b(.0012), bracelet), grid('bracelet2', n, 3, b(-.0012), bracelet)]
+    if boitier in ('alu', 'metal'):
+        for i in range(17): a = .72 + i / 16 * (math.tau - 1.44); q = box('maillon', -.0025, .0025, -.0012, .0032, -bw * .55, bw * .55, boitier, .0008, 1); q.data.transform(Matrix.Translation(P(H2 * math.sin(a), -.029 + D2 * math.cos(a), 0)) @ Matrix.Rotation(a, 4, 'Y')); L.append(q)
+    # couché vers l'avant : l'axe du cadran (Y) devient -X
+    for o in L: o.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'Y'))
+    pose(L, x, y + H2 + .002, z, yaw)
+def scotch(x, y, z, yaw=0, r=.030, h=.018):
+    pose([lathe('scotch', 0, 0, 0, [(r * .62, 0), (r, 0), (r, h), (r * .62, h)], 'scotch', 36), lathe('mandrin', 0, 0, 0, [(r * .62, h), (r * .56, h), (r * .56, 0), (r * .62, 0)], 'carton', 36)], x, y, z, yaw)
+def sonique(x, y, z, yaw):
+    r = .0085; L = [lathe('manche', 0, 0, 0, [(0, -.075), (.006, -.075), (r, -.071), (r, -.058), (.0072, -.056), (.0072, -.020), (r, -.018), (r, -.006), (.0060, .0), (.0060, .022), (.0095, .026), (.0095, .034), (.006, .038), (.0045, .050)], 'alu', 24), lathe('emetteur', 0, .050, 0, [(.0045, 0), (.0062, .004), (.0062, .011), (.003, .018), (0, .019)], 'lueur', 16), lathe('bague', 0, -.040, 0, [(.0072, 0), (.0088, .001), (.0088, .005), (.0072, .006)], 'or', 24), lathe('bague2', 0, -.028, 0, [(.0072, 0), (.0088, .001), (.0088, .005), (.0072, .006)], 'or', 24)]
+    for i in range(4): a = i / 4 * math.tau + .4; L.append(tube('griffe', [(.0095 * math.cos(a), .030, .0095 * math.sin(a)), (.0120 * math.cos(a), .046, .0120 * math.sin(a)), (.0105 * math.cos(a), .060, .0105 * math.sin(a)), (.0062 * math.cos(a), .068, .0062 * math.sin(a))], .0011, 'alu', 3, 1))
+    L.append(box('bouton', .0062, .0098, -.014, -.006, -.0025, .0025, 'lueur', .001, 1))
+    pose(L, x, y + .0125, z, yaw, math.pi / 2)
+def engrenage(x, y, z, r, h, m, yaw=0, n=14, pitch=0):
+    pr = [(r * .28, 0), (r * .86, 0), (r * .86, h), (r * .28, h), (r * .28, 0)]; L = [lathe('roue', 0, 0, 0, pr, m, 28)]
+    for i in range(n): q = box('dent', -r * .085, r * .085, 0, h, r * .82, r, m, .0008, 1); q.data.transform(Matrix.Rotation(i / n * math.tau, 4, 'Z')); L.append(q)
+    pose(L, x, y, z, yaw, pitch)
+y2, y1_, y0_ = TIR[2][2], TIR[1][2], TIR[0][2]
+montre(1.12, y2, TC + .115, .35, 'cadranvert', 'alu', 'alu'); montre(1.25, y2, TC + .02, -.10, 'nuit', 'noir', 'noir', .022, True); montre(1.34, y2, TC - .10, -.35, 'couture', 'sombre', 'sombre', .018)
+scotch(1.03, y2, TC - .125); turn(box('enveloppe', 1.10, 1.21, y2, y2 + .002, TC - .16, TC - .02, 'pvc', 0), (1.15, 0, TC - .1), .3); turn(box('carnet', 1.30, 1.42, y2, y2 + .012, TC + .06, TC + .16, 'bleu', .002), (1.36, 0, TC + .11), -.12)
+sonique(1.10, y1_, TC - .09, .5); scotch(1.33, y1_, TC + .11, 0, .034, .024); scotch(1.332, y1_ + .024, TC + .108, 0, .027, .014)
+turn(box('boitepetite', 1.28, 1.40, y1_, y1_ + .055, TC - .165, TC - .075, 'pvc', .002), (1.34, 0, TC - .12), .12)
+for k in range(9): a, b = 1.02 + random.random() * .16, TC + .08 + random.random() * .08; q = lathe('vis', 0, 0, 0, [(0, .013), (.0014, .012), (.0014, .002), (.0034, .002), (.0034, 0), (0, 0)], 'alu', 10); pose([q], a, y1_ + .0034, b, random.uniform(0, 6), math.pi / 2)
+box('cleusb', 1.205, 1.215 + .03, y1_, y1_ + .007, TC + .12, TC + .136, 'vert', .0015); box('cleusb2', 1.245, 1.257, y1_ + .001, y1_ + .006, TC + .122, TC + .134, 'alu', 0)
+engrenage(1.06, y0_, TC + .09, .034, .008, 'or'); engrenage(1.12, y0_ + .001, TC + .125, .021, .007, 'metal', .2, 10); engrenage(1.385, y0_ + .045, TC + .02, .045, .009, 'or', 0, 16, math.pi / 2 - .2)
+turn(box('carton3', 1.27, 1.40, y0_, y0_ + .125, TC - .17, TC - .05, 'carton', .003), (1.33, 0, TC - .1), .1); turn(box('cahiers', 1.24, 1.42, y0_, y0_ + .010, TC + .05, TC + .17, 'rouge', .002), (1.3, 0, TC + .1), .1); turn(box('cahiers2', 1.245, 1.42, y0_ + .010, y0_ + .022, TC + .05, TC + .17, 'nuit', .002), (1.3, 0, TC + .1), .02)
+o = lathe('gemme', 0, 0, 0, [(0, 0), (.020, .016), (.026, .030), (.018, .040), (0, .040)], 'gemme', 8); o.data.transform(Matrix.Translation(P(1.055, y0_, TC - .11)) @ Matrix.Rotation(.35, 4, 'X'))
+for p in o.data.polygons: p.use_smooth = False
+turn(box('marche', .925, .985, y0_, y0_ + .075, TC - .055, TC + .055, 'bois', .004), (.95, 0, TC), .06)
 for xx in (kx0 + .05, kx1 - .05): lathe('patte', xx, 0, kz1 - .05, [(0, 0), (.022, 0), (.02, .02), (.02, ky - .034)], 'blanc', 18)
 box('sousmain', kx0 + .02, kx0 + .40, ky, ky + .004, -.12, .74, 'tapisouris', .0018, 1)
 # écran
@@ -198,17 +265,23 @@ for r in range(5):
     while z < .325: wd = .0225 if not (r == 0 and c == 4) else .10; box('touche', 1.007 + r * .0228, 1.007 + r * .0228 + .0195, ky + .02, ky + .032, z, z + wd - .003, 'touches', .003, 1); z += wd; c += 1
 turn(lathe('souris', 0, 0, 0, [(.030, 0), (.032, .008), (.030, .02), (.022, .032), (.010, .037), (0, .038)], 'pvc', 24), (0, 0, 0)).data.transform(Matrix.Translation(P(1.06, ky + .004, .50)) @ Matrix.Diagonal((1.85, 1, 1, 1)))
 tube('fil', [(1.12, ky + .012, .10), (1.18, ky + .01, .10), (1.25, ky + .005, .14), (1.38, ky + .005, .20)], .003, 'pvc')
-# affaires : chemise bleue, trousse
-turn(box('chemise', .885, 1.13, ky, ky + .012, -.34, -.03, 'bleu', .003), (1, 0, -.18), -.18); turn(box('etiq', .93, 1.0, ky + .012, ky + .0128, -.25, -.16, 'pvc', 0), (1, 0, -.18), -.18)
-o = lathe('trousse', 0, 0, 0, [(0, -.115), (.028, -.114), (.034, -.10), (.034, .10), (.028, .114), (0, .115)], 'vert', 20); o.data.transform(Matrix.Translation(P(1.02, ky + .046, -.40)) @ Matrix.Rotation(-.35, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
-# le Coran : fermé, seul, rien dessus ni à côté. Aucun texte dessiné.
-mx0, mx1, mz0, mz1, my = 1.235, 1.44, -.755, -.475, ky + .004
-box('mtapis', mx0 - .05, mx1 + .02, ky, ky + .004, mz0 - .015, mz1 + .05, 'coupe', .001, 1)
-box('mpages', mx0 + .006, mx1 - .004, my + .004, my + .040, mz0 + .006, mz1 - .006, 'mushafpage', .001, 1); box('mplat', mx0, mx1, my, my + .004, mz0, mz1, 'mushaf', .0015); box('mplat2', mx0, mx1, my + .040, my + .0445, mz0, mz1, 'mushaf', .0015); box('mdos', mx1 - .005, mx1 + .003, my, my + .0445, mz0, mz1, 'mushaf', .002)
-cx, cz, ty = (mx0 + mx1) / 2, (mz0 + mz1) / 2, my + .0446
-def fil(p, c=True, r=.0011): tube('mor', [(a, ty, b) for a, b in (p + [p[0]] if c else p)], r, 'mushafor', 2, 1) if len(p) < 3 else [tube('mor', [(*[a[0]], ty, a[1]), (b[0], ty, b[1])], r, 'mushafor', 1, 1) for a, b in zip(p, p[1:] + ([p[0]] if c else []))]
-for e in (.012, .018): fil([(mx0 + e, mz0 + e), (mx1 - e, mz0 + e), (mx1 - e, mz1 - e), (mx0 + e, mz1 - e)])
-for k in range(2): fil([(cx + math.cos(i * math.pi / 8 + k * math.pi / 16) * (.060 if i % 2 else .044) * (1 - .3 * k), cz + math.sin(i * math.pi / 8 + k * math.pi / 16) * (.060 if i % 2 else .044) * (1 - .3 * k)) for i in range(16)])
+# trousse
+o = lathe('trousse', 0, 0, 0, [(0, -.115), (.028, -.114), (.034, -.10), (.034, .10), (.028, .114), (0, .115)], 'vert', 20); o.data.transform(Matrix.Translation(P(1.155, ky + .036, -.42)) @ Matrix.Rotation(-.35, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+# affaires posées sur le bureau : tapis de découpe, casque, batterie, papier, feuilles, stylo
+box('mtapis', 1.20, 1.45, ky, ky + .004, -.76, -.45, 'coupe', .001, 1)
+for i in range(1, 6): box('ligne', 1.205, 1.445, ky + .0040, ky + .0043, -.76 + i * .052 - .0005, -.76 + i * .052 + .0005, 'thevert', 0)
+for i in range(1, 5): box('ligne', 1.20 + i * .05 - .0005, 1.20 + i * .05 + .0005, ky + .0040, ky + .0043, -.755, -.455, 'thevert', 0)
+bt = [box('batterie', 1.25, 1.32, ky + .004, ky + .030, -.72, -.58, 'noir', .010, 4)]; turn(bt[0], (1.28, 0, -.65), .25); tube('cabb', [(1.29, ky + .018, -.57), (1.30, ky + .012, -.52), (1.38, ky + .008, -.50), (1.42, ky + .007, -.58), (1.38, ky + .007, -.66)], .0022, 'noir')
+lathe('rouleau', .965, ky, -.715, [(.020, 0), (.052, 0), (.054, .004), (.054, .096), (.052, .10), (.020, .10), (.020, 0)], 'drap', 32); lathe('tuber', .965, ky + .0005, -.715, [(.0195, 0), (.0195, .099)], 'carton', 24)
+for i in range(6): turn(box('feuilles', .885, 1.095, ky + i * .0021, ky + .002 + i * .0021, -.625, -.33, 'pvc', 0), (.99, 0, -.48), -.10 + random.uniform(-.012, .012))
+pose([lathe('stylo', 0, 0, 0, [(0, -.07), (.0012, -.068), (.0036, -.058), (.0036, .065), (0, .066)], 'creme', 8), lathe('capuchon', 0, 0, 0, [(.0042, .02), (.0046, .024), (.0046, .066), (0, .072)], 'gemme', 10)], .97, ky + .0172, -.47, .4, math.pi / 2)
+def casque(x, y, z, yaw):
+    n = 22; L = [tube('arceau', [(0, .085 + .085 * math.sin(a), .082 * math.cos(a)) for a in [math.pi * i / 12 for i in range(13)]], .0075, 'creme', 4, 3), tube('coussinet', [(0, .078 + .083 * math.sin(a), .078 * math.cos(a)) for a in [math.pi * (.28 + .44 * i / 8) for i in range(9)]], .0105, 'creme', 4, 3)]
+    for s in (-1, 1):
+        a = lathe('coque', 0, 0, 0, [(0, .026), (.030, .025), (.040, .017), (.042, .004), (.040, 0)], 'creme', 28); b = lathe('mousse', 0, 0, 0, [(.040, .0), (.042, -.008), (.036, -.018), (.026, -.018), (.022, -.006), (0, -.005)], 'tissu2', 28)
+        for q in (a, b): q.data.transform(Matrix.Translation(P(0, .068, s * .082)) @ Matrix.Rotation(-s * math.pi / 2, 4, 'X') @ Matrix.Scale(1.18, 4, Vector((0, 1, 0)))); L.append(q)
+    L.append(tube('micro', [(.0, .045, .105), (-.05, .030, .112), (-.10, .026, .105)], .0022, 'creme', 4, 1)); pose(L, x, y, z, yaw, 0, 1.25)
+casque(1.12, ky + .042, -.20, .5)
 # tour du PC et câbles
 box('tour', 1.0, 1.44, .03, .50, .50, .72, 'noir', .008); box('vitre', .985, 1.0, .05, .48, .51, .71, 'sombre', .004)
 for i in range(3):
@@ -217,24 +290,142 @@ for i in range(9): r = .07 + i * .004; tube('boucle', [(1.22 + r * math.cos(a) +
 box('multi', 1.36, 1.42, .06, .11, .05, .36, 'pvc', .006); tube('cab2', [(1.40, .72, .3), (1.42, .5, .25), (1.40, .3, .34), (1.39, .11, .2)], .004, 'noir'); tube('cab3', [(1.40, .72, .1), (1.38, .4, .16), (1.42, .25, .05), (1.39, .11, .12)], .004, 'noir')
 
 # ---------- chaise et doudoune ----------
+# fauteuil « gamer » d'après photos : dossier baquet à deux ouvertures, filet au centre, surpiqûres, accoudoirs en boucle, usure
 hx, hz = .36, .02
-for i in range(5):
-    a = i / 5 * math.tau + .3; ex, ez = hx + .29 * math.cos(a), hz + .29 * math.sin(a); tube('branche', [(hx, .115, hz), (hx + .15 * math.cos(a), .10, hz + .15 * math.sin(a)), (ex, .075, ez)], .019, 'noir', bres=3)
-    for s in (-.016, .016): o = lathe('roue', 0, 0, 0, [(0, -.009), (.026, -.009), (.029, 0), (.026, .009), (0, .009)], 'noir', 14); o.data.transform(Matrix.Translation(P(ex - s * math.sin(a), .029 + .012, ez + s * math.cos(a))) @ Matrix.Rotation(-a, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X'))
-lathe('verin', hx, .10, hz, [(.032, 0), (.032, .12), (.02, .125), (.02, .30)], 'noir', 16); box('platine', hx - .12, hx + .12, .385, .41, hz - .10, hz + .10, 'noir', .006)
-def cous(n, x0, x1, y0, y1, z0, z1, b=.045): return box(n, x0, x1, y0, y1, z0, z1, 'cuir', b, 5)
-cous('assise', hx - .22, hx + .27, .405, .50, hz - .25, hz + .25); cous('ass2', hx - .15, hx + .25, .47, .515, hz - .15, hz + .15, .02)
-for q in (cous('dos', hx - .30, hx - .20, .50, 1.10, hz - .24, hz + .24), cous('dos2', hx - .23, hx - .185, .56, 1.0, hz - .14, hz + .14, .02)): turn(q, (hx - .22, .5, hz), 0, 0, -.13)
-for s in (-1, 1): z = hz + s * .29; tube('bras', [(hx - .16, .46, z - s * .04), (hx - .19, .60, z), (hx - .10, .71, z), (hx + .10, .715, z), (hx + .20, .66, z), (hx + .19, .54, z), (hx + .12, .45, z - s * .04)], .024, 'noir', 5, 3)
-# doudoune : coque matelassée posée sur le dossier
-def coat(u, v):
-    a = u * math.tau; t = v; hw = .10 + .17 * min(1, t / .16) ** .6 + .05 * t; d = .055 + .055 * min(1, t / .1) + .03 * t; y = 1.17 - t * .86; rib = abs(math.sin(t * math.pi * 11)) ** .45 * .013 if t > .12 else .008
-    fold = math.sin(a * 5 + t * 3) * .014 * t; c, s = math.cos(a), math.sin(a); r = 1 / ((abs(c) ** 3 + abs(s) ** 3) ** (1 / 3)); lean = -.13 * (y - .5)
-    return (hx - .265 + lean + (d + rib + fold) * r * c - .02 * t, y - .02 * math.cos(a * 2) * t, hz + (hw + rib + fold) * r * s)
-grid('doudoune', 60, 66, coat, 'doudoune')
-lathe('capuche', 0, 0, 0, [(.0, .20), (.06, .195), (.105, .16), (.125, .10), (.12, .04), (.09, 0), (0, -.01)], 'doudoune', 24).data.transform(Matrix.Translation(P(hx - .345, 1.05, hz)) @ Matrix.Diagonal((.62, 1.5, .55, 1)))
+sst = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
+def courbe(T, v):
+    for (a, p), (b, q) in zip(T, T[1:]):
+        if v <= b: return p + (q - p) * sst(a, b, v)
+    return T[-1][1]
+DW = [(0, .205), (.25, .222), (.52, .243), (.72, .246), (.88, .175), (1, .135)]
+dl = lambda v: courbe(DW, v)
+def dosbase(v): return hx - .225 - .115 * v + .022 * math.exp(-((v - .24) / .16) ** 2)
+def dosf(s, v, e=0):
+    """surface avant du dossier ; s de -1 à 1, v du bas vers le haut, e = décollement"""
+    a = abs(s); T = .040 * max(0, 1 - a ** 7) ** .5 * max(0, 1 - max(0, (v - .5) * 2) ** 12) ** .5 * max(0, 1 - max(0, 1 - v * 2) ** 16) ** .5
+    b = .036 * sst(.42, .80, a) * (1 - sst(.93, 1, a)) * (1 - .65 * sst(.70, .92, v)); ap = .020 * sst(.80, .84, v) * (1 - sst(.95, .985, v)) * (1 - sst(.46, .56, a * dl(v) / .175))
+    creux = -.0035 * math.exp(-((v - .335) / .008) ** 2) - .003 * math.exp(-((a - .50) / .012) ** 2) * (v < .70)
+    return (dosbase(v) + T + b + ap + creux + e, .475 + .72 * v, hz + s * dl(v))
+def dosa(s, v):
+    a = abs(s); T = .040 * max(0, 1 - a ** 7) ** .5 * max(0, 1 - max(0, (v - .5) * 2) ** 12) ** .5 * max(0, 1 - max(0, 1 - v * 2) ** 16) ** .5
+    return (dosbase(v) - T, .475 + .72 * v, hz + s * dl(v))
+def ferme(n, nu, nv, f, g, choix):
+    bm = bmesh.new()
+    for k, F in ((1, f), (-1, g)):
+        V = [[bm.verts.new(P(*F(i / nu * 2 - 1, j / nv))) for i in range(nu + 1)] for j in range(nv + 1)]
+        for j in range(nv):
+            for i in range(nu): q = [V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]]; bm.faces.new(q).material_index = choix((i + .5) / nu * 2 - 1, (j + .5) / nv) if k > 0 else 0
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-5); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    o = fin(bm, n, 'cuir', 1.0, True); o.data.materials.append(MATS['maille']); o.data.materials.append(MATS['dechire']); return o
+def dome(s, v): return abs(s) < .50 and .02 < v < .335 + .235 * max(0, 1 - (s / .50) ** 2) ** .5
+dos = ferme('dossier', 64, 84, dosf, dosa, lambda s, v: 1 if dome(s, v) else 0)
+OV, OZ, OY = .705, .150, (.026, .050)
 for s in (-1, 1):
-    n = 34; pr = [(.028 + .034 * math.sin(math.pi * min(1, i / n * 1.05 + .12)) ** .5 + abs(math.sin(i / n * math.pi * 8)) ** .5 * .009, -i / n * .60) for i in range(n + 1)]; o = lathe('manche', 0, 0, 0, [(0, .02)] + pr + [(0, -.60)], 'doudoune', 16); o.data.transform(Matrix.Translation(P(hx - .37, 1.02, hz + s * .27)) @ Matrix.Rotation(-s * .10, 4, 'X') @ Matrix.Rotation(.08, 4, 'Y'))
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=36, radius1=1, radius2=1, depth=.5); bm.transform(Matrix.Translation(P(hx - .30, .475 + .72 * OV, hz + s * OZ)) @ Matrix.Rotation(s * .16, 4, 'X') @ Matrix.Diagonal((1, OY[0], OY[1], 1)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')); c = fin(bm, 'trou', 'maille', 1, False)
+    md = dos.modifiers.new('b', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.solver = 'EXACT'; md.object = c; bpy.context.view_layer.objects.active = dos; bpy.ops.object.modifier_apply(modifier='b'); bpy.data.objects.remove(c)
+    # bourrelet en filet autour de l'ouverture
+    pts = []
+    for i in range(20):
+        a = i / 20 * math.tau; dy, dz = OY[1] * 1.10 * math.sin(a), OY[0] * 1.18 * math.cos(a); ca, sa = math.cos(s * .16), math.sin(s * .16); z, y = dz * ca + dy * sa * 1, dy * ca - dz * sa; v = OV + y / .72; ss = (s * OZ + z) / dl(v); q = dosf(ss, v, -.004); pts.append(q)
+    tube('bourrelet', pts, .0085, 'maille', 3, 3, True)
+# coutures : trait sombre et points clairs posés sur la surface
+def suit(F, pts, n=60): return [F(*[pts[min(int(t), len(pts) - 2)][k] + (pts[min(int(t), len(pts) - 2) + 1][k] - pts[min(int(t), len(pts) - 2)][k]) * (t - min(int(t), len(pts) - 2)) for k in (0, 1)]) for t in [i / n * (len(pts) - 1) for i in range(n + 1)]]
+def points(L, pas=.0085, plein=.0055, r=.00085):
+    bm = bmesh.new(); d = 0; A = [P(*p) for p in L]
+    for a, b in zip(A, A[1:]):
+        l = (b - a).length
+        if l < 1e-6: continue
+        u = (b - a) / l; w = u.cross(Vector((.3, .5, .8))).normalized() * r; x = u.cross(w); t = -d
+        while t < l:
+            p, q = a + u * max(0, t), a + u * min(l, t + plein)
+            if t + plein > 0 and (q - p).length > .0008:
+                V = [bm.verts.new(c + e) for c in (p, q) for e in (w, x, -w, -x)]
+                for i in range(4): bm.faces.new((V[i], V[(i + 1) % 4], V[4 + (i + 1) % 4], V[4 + i]))
+            t += pas
+        d = l - (t - pas)
+    fin(bm, 'points', 'couture', 0, False)
+def surpiqure(F, pts, n=60, dbl=.012):
+    e = lambda k: (lambda s, v: F(s + k, v, .0006)); points(suit(e(-dbl), pts, n)); points(suit(e(dbl), pts, n)); tube('fente', suit(lambda s, v: F(s, v, -.0008), pts, min(n, 40)), .0016, 'noir', 2, 1)
+for s in (-1, 1):
+    surpiqure(dosf, [(s * .87, .03), (s * .87, .30), (s * .87, .62), (s * .86, .80), (s * .80, .93)], 70, .022)
+    tube('fente', suit(lambda a, v: dosf(a, v, -.0006), [(s * .50, .02), (s * .50, .33)], 20), .0014, 'noir', 2, 1); surpiqure(dosf, [(s * .62, .97), (s * .56, .88), (s * .44, .775)], 20, .02)
+tube('fente', suit(lambda a, v: dosf(a, v, -.0006), [(-.5, .335), (.5, .335)], 24), .0014, 'noir', 2, 1); tube('fente', [dosf(.50 * math.cos(a), .335 + .235 * math.sin(a), -.0002) for a in [math.pi * i / 30 for i in range(31)]], .0016, 'noir', 2, 1); tube('fente', suit(lambda a, v: dosf(a, v, 0), [(0, .575), (0, .775)], 12), .0012, 'noir', 2, 1); tube('fente', suit(lambda a, v: dosf(a, v, -.001), [(-.44, .775), (0, .762), (.44, .775)], 24), .0018, 'noir', 2, 1)
+# assise : bourrelets latéraux, filet au centre, cuir de l'avant déchiré comme en vrai
+def assf(s, u, e=0):
+    a = abs(s); w = .245 + .012 * math.sin(u * math.pi); T = max(0, 1 - a ** 9) ** .5 * max(0, 1 - max(0, u * 2 - 1) ** 9) ** .5 * max(0, 1 - max(0, 1 - 2 * u) ** 14) ** .5
+    b = .030 * sst(.50, .80, a) * (1 - .55 * sst(.62, .95, u)); creux = -.003 * math.exp(-((a - .52 - .10 * max(0, u - .6)) / .012) ** 2) - .003 * math.exp(-((u - .60) / .008) ** 2) * (a < .5); pli = .0022 * noise.noise(Vector((s * 5, u * 7, 2))) * sst(.55, .8, u)
+    return (hx - .225 + .505 * u, .445 + T * .055 + b * T + creux + pli - .030 * sst(.80, 1, u) + e, hz + s * w)
+def assb(s, u):
+    a = abs(s); w = .245 + .012 * math.sin(u * math.pi); T = max(0, 1 - a ** 9) ** .5 * max(0, 1 - max(0, u * 2 - 1) ** 9) ** .5 * max(0, 1 - max(0, 1 - 2 * u) ** 14) ** .5; return (hx - .225 + .505 * u, .445 - T * .045 - .030 * sst(.80, 1, u) * (1 - T), hz + s * w)
+ferme('assise', 64, 72, assf, assb, lambda s, u: 1 if abs(s) < .52 and .03 < u < .60 else 0)
+def dechirure(F, n, m, S0, S1, U0, long, e):
+    # rideau de fibres claires à bord irrégulier, collé à la surface
+    bm = bmesh.new(); V = []
+    for i in range(n + 1):
+        a = S0 + (S1 - S0) * i / n; l = long(a); V.append([bm.verts.new(P(*F(a + noise.noise(Vector((a * 60, k * .9, 3))) * .006 * k, U0 + l * k / m, e * (1 - (k == m))))) for k in range(m + 1)])
+    for a, b in zip(V, V[1:]):
+        for k in range(m): bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    return fin(bm, 'dechirure', 'dechire', 1, True)
+def lg(s):
+    q = noise.noise(Vector((s * 26, 1, 1))) + .8 * noise.noise(Vector((s * 75, 3, 4))) + .5 * noise.noise(Vector((s * 190, 5, 2)))
+    return max(.0015, .012 + .012 * q + max(0, .17 * math.exp(-((s - .31) / .12) ** 2) * (.45 + 1.1 * q)) + max(0, .075 * math.exp(-((s + .34) / .09) ** 2) * (.35 + 1.2 * q)))
+dechirure(assf, 260, 6, -.48, .49, .603, lg, .0009)
+def tache(F, t, a, rt, ra, g, e=.0007, n=26):
+    bm = bmesh.new(); c = bm.verts.new(P(*F(t, a, e))); V = []
+    for i in range(n): b = i / n * math.tau; k = .55 + .9 * abs(noise.noise(Vector((math.cos(b) * 2.3, math.sin(b) * 2.3, g)))) + .5 * noise.noise(Vector((math.cos(b) * 6, math.sin(b) * 6, g + 9))); V.append(bm.verts.new(P(*F(t + rt * k * math.cos(b), a + ra * k * math.sin(b), e))))
+    for i in range(n): bm.faces.new((c, V[i], V[(i + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); fin(bm, 'tache', 'dechire', 1, False)
+for k, (a, u, x, y) in enumerate(((.10, .70, .012, .010), (.20, .80, .008, .016), (.40, .83, .010, .02), (.05, .665, .02, .006), (-.22, .665, .012, .008))): tache(assf, a, u, x, y, k * 3.7)
+for s in (-1, 1): surpiqure(assf, [(s * .53, .05), (s * .53, .60), (s * .56, .80), (s * .575, .97)], 60, .016); surpiqure(assf, [(s * .90, .06), (s * .90, .5), (s * .89, .95)], 60, .014)
+tube('fente', suit(lambda a, v: assf(a, v, -.0004), [(-.52, .60), (.52, .60)], 30), .0016, 'noir', 2, 1)
+random.seed(21)
+for k in range(9): # lambeaux de simili qui se soulèvent
+    a, u = random.choice([random.uniform(.14, .47), random.uniform(-.46, -.20)]), random.uniform(.615, .70); x, y, z = assf(a, u, .0008); turn(box('lambeau', x - .006, x + random.uniform(.006, .016), y, y + .0009, z - .003, z + .004, 'cuir', 0), (x, y, z), random.uniform(-.6, .6), random.uniform(-.3, .3), random.uniform(-.35, .05))
+# accoudoirs en boucle : dessus rembourré, dessous en plastique, simili usé
+def balaye(n, pts, rx, ry, m, ns=60, seg=14):
+    c = lambda t: [sum(w * q[k] for w, q in zip(poids(t), pts)) for k in (0, 1)]
+    def poids(t):
+        i = min(int(t), len(pts) - 2); f = t - i; W = [0] * len(pts); h = [(-f + 2 * f * f - f ** 3) / 2, (2 - 5 * f * f + 3 * f ** 3) / 2, (f + 4 * f * f - 3 * f ** 3) / 2, (-f * f + f ** 3) / 2]
+        for k, a in zip((i - 1, i, i + 1, i + 2), h): W[min(len(pts) - 1, max(0, k))] += a
+        return W
+    bm = bmesh.new(); R = []
+    for j in range(ns + 1):
+        t = j / ns * (len(pts) - 1); p, q, r = c(t), c(max(0, t - .01)), c(min(len(pts) - 1, t + .01)); dx, dy = r[0] - q[0], r[1] - q[1]; l = math.hypot(dx, dy) or 1; nx, ny = -dy / l, dx / l; k = max(.05, min(1, j / 2.5, (ns - j) / 2.5)) ** .5
+        R.append([bm.verts.new(P(p[0] + nx * ry * k * (lambda c_: math.copysign(abs(c_) ** .75, c_))(math.sin(a)), p[1] + ny * ry * k * (lambda c_: math.copysign(abs(c_) ** .75, c_))(math.sin(a)), z0 + rx * k * (lambda c_: math.copysign(abs(c_) ** .75, c_))(math.cos(a)))) for a in [i / seg * math.tau for i in range(seg)]])
+    for j in range(ns):
+        for i in range(seg): bm.faces.new((R[j][i], R[j][(i + 1) % seg], R[j + 1][(i + 1) % seg], R[j + 1][i]))
+    bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); fin(bm, n, m, 1, True); zz = z0; cs = lambda q: math.copysign(abs(q) ** .75, q)
+    def F(t, a, e=0):
+        t = t * (len(pts) - 1); p, q, r = c(t), c(max(0, t - .01)), c(min(len(pts) - 1, t + .01)); dx, dy = r[0] - q[0], r[1] - q[1]; l = math.hypot(dx, dy) or 1; a *= math.tau; return (p[0] - dy / l * (ry + e) * cs(math.sin(a)), p[1] + dx / l * (ry + e) * cs(math.sin(a)), zz + (rx + e) * cs(math.cos(a)))
+    return F
+for s in (-1, 1):
+    z0 = hz + s * .297; L = [(-.235, .665), (-.20, .725), (-.12, .757), (0, .763), (.12, .748), (.205, .695), (.236, .610), (.215, .525), (.14, .462), (.03, .430), (-.09, .418)]; L = [(hx + a, b) for a, b in L]
+    balaye('accoud', L, .017, .013, 'noir', 90, 12); F = balaye('coussinbras', [(a, b + .009) for a, b in L[1:5]] + [(L[5][0] + .007, L[5][1] + .006), (L[6][0] + .009, L[6][1])], .029, .0165, 'cuir', 90, 24)
+    ex = .06 if s > 0 else .44
+    for k, (t, da, rt, ra) in enumerate(((.62, 0, .035, .035), (.665, .02, .016, .02), (.55, -.03, .008, .012), (.74, .03, .010, .014), (.44, .05, .005, .01))): tache(F, t if s > 0 else t - .10, ex + da, rt, ra, k * 5.1 + s, .0006)
+    box('patteb', hx - .10, hx - .03, .400, .425, min(hz + s * .13, z0 + s * .01), max(hz + s * .13, z0 + s * .01), 'noir', .006, 2); box('pattec', hx - .262, hx - .222, .60, .68, min(hz + s * .19, z0 + s * .012), max(hz + s * .19, z0 + s * .012), 'noir', .008, 2)
+    for a in (-.085, -.045): lathe('visb', 0, 0, 0, [(0, .003), (.006, .002), (.006, 0)], 'metal', 10).data.transform(Matrix.Translation(P(hx + a, .400, hz + s * .20)) @ Matrix.Rotation(math.pi, 4, 'X'))
+# mécanique, vérin, étoile à cinq branches et roulettes doubles
+box('platine', hx - .13, hx + .11, .375, .402, hz - .085, hz + .085, 'noir', .006); box('mecan', hx - .08, hx + .07, .345, .378, hz - .055, hz + .055, 'sombre', .010); tube('levier', [(hx + .02, .362, hz + .05), (hx + .02, .362, hz + .17), (hx + .02, .355, hz + .22)], .0055, 'noir', 3, 2); lathe('mollette', 0, 0, 0, [(0, .03), (.020, .03), (.024, .026), (.024, .004), (.020, 0)], 'noir', 18).data.transform(Matrix.Translation(P(hx + .10, .362, hz)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+lathe('verin', hx, .09, hz, [(.036, 0), (.036, .055), (.031, .06), (.030, .15), (.027, .155), (.027, .20), (.020, .205), (.020, .26)], 'noir', 22); lathe('tige', hx, .29, hz, [(.0145, 0), (.0145, .06)], 'metal', 18); lathe('moyeu', hx, .075, hz, [(0, 0), (.040, 0), (.048, .012), (.048, .048), (.038, .062), (0, .062)], 'noir', 24)
+for i in range(5):
+    a = i / 5 * math.tau + .3; bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+    for _ in range(1): bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) > .5], cuts=6)
+    for v in bm.verts: t = v.co.x + .5; v.co = Vector((.035 + t * .262, v.co.y * (.050 - .020 * t), .112 - .040 * t ** 1.5 + v.co.z * (.036 - .012 * t)))
+    bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_face_angle(0) > .8], offset=.006, segments=2, affect='EDGES'); bm.transform(Matrix.Translation(P(hx, 0, hz)) @ Matrix.Rotation(-a, 4, 'Z')); fin(bm, 'branche', 'noir', 1, True); ex, ez = hx + .285 * math.cos(a), hz + .285 * math.sin(a)
+    lathe('pivot', ex, .048, ez, [(.007, 0), (.007, .024)], 'metal', 10); b = a + 1.1 + i * .9; cap = lathe('capot', 0, 0, 0, [(0, -.011), (.024, -.011), (.027, -.006), (.027, .006), (.024, .011), (0, .011)], 'noir', 18); cap.data.transform(Matrix.Translation(P(ex, .034, ez)) @ Matrix.Rotation(-b, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Diagonal((.96, .96, .6, 1)))
+    for s in (-.0135, .0135): o = lathe('roue', 0, 0, 0, [(0, -.007), (.018, -.008), (.026, -.007), (.0285, 0), (.026, .007), (.018, .008), (0, .007)], 'sombre', 20); o.data.transform(Matrix.Translation(P(ex - s * math.sin(b), .0405, ez + s * math.cos(b))) @ Matrix.Rotation(-b, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+# doudoune : passée par-dessus le haut du dossier, elle pend derrière
+def coat(u, v):
+    s = u * 2 - 1; l = v * .90; rib = abs(math.sin(l * 34)) ** .5 * .010; pl = math.sin(s * 9 + l * 4) * .010 * min(1, l * 2) + noise.noise(Vector((s * 3, l * 5, 7))) * .012
+    if l < .12: x, y, w = dosbase(.90) + .052 * (1 - .8 * abs(s) ** 5) + rib - .02 * abs(s) ** 3, 1.080 + l - .018 * s * s, .205
+    elif l < .22: a = (l - .12) / .10 * math.pi; x, y, w = dosbase(1) + .010 - .02 * abs(s) ** 5 + (.047 * (1 - .85 * abs(s) ** 5) + rib) * math.cos(a), 1.198 + (.024 + rib) * math.sin(a) - .030 * s * s - .03 * abs(s) ** 6, .205
+    else: k = l - .22; x, y, w = dosbase(max(0, 1 - k / .72)) - .066 - rib - pl - .05 * k - .03 * math.cos(s * 1.4) * min(1, k * 4), 1.198 - k - .030 * s * s, .205 + .085 * sst(0, .3, k)
+    return (x + (.05 * sst(.75, 1, abs(s)) if l > .30 else 0), y, hz + s * w)
+grid('doudoune', 64, 120, coat, 'doudoune')
+lathe('capuche', 0, 0, 0, [(.0, .20), (.06, .195), (.105, .16), (.125, .10), (.12, .04), (.09, 0), (0, -.01)], 'doudoune', 24).data.transform(Matrix.Translation(P(hx - .455, .98, hz)) @ Matrix.Diagonal((.50, 1.4, .60, 1)))
+for s in (-1, 1):
+    n = 34; pr = [(.026 + .028 * math.sin(math.pi * min(1, i / n * 1.05 + .12)) ** .5 + abs(math.sin(i / n * math.pi * 8)) ** .5 * .008, -i / n * .56) for i in range(n + 1)]; o = lathe('manche', 0, 0, 0, [(0, .02)] + pr + [(0, -.56)], 'doudoune', 16); o.data.transform(Matrix.Translation(P(hx - .425, 1.03, hz + s * .255)) @ Matrix.Rotation(-s * .07, 4, 'X') @ Matrix.Rotation(-.03, 4, 'Y'))
 
 # ---------- radiateur ----------
 rx, rz, ra = -.32, .42, .25; before = set(bpy.data.objects)
@@ -277,22 +468,29 @@ pile(-1.42, -1.12, tyy, -1.56, -1.02, [('sombre', .08), ('tissu4', .07), ('sombr
 def sacf(u, v):
     a, b = u * math.tau, (v - .5) * math.pi; q = lambda s, e: math.copysign(abs(s) ** e, s); n = noise.noise(Vector((math.cos(a) * 1.5, math.sin(a) * 1.5, v * 3))) * .02
     return (.755 + (.085 + n) * q(math.cos(b), .4) * q(math.cos(a), .6), .20 + .195 * q(math.sin(b), .6), -.60 + (.15 + n) * q(math.cos(b), .4) * q(math.sin(a), .6))
-turn(grid('sac', 32, 20, sacf, 'sac'), (.80, 0, -.6), .1, 0, .16); box('poche', .645, .70, .05, .22, -.70, -.50, 'sac', .025, 4)
+avant_sac = set(bpy.data.objects); turn(grid('sac', 48, 32, sacf, 'sac'), (.80, 0, -.6), .1, 0, .16); box('poche', .645, .70, .05, .22, -.70, -.50, 'sac', .025, 4); tube('zip', [(.668, .30, -.71), (.652, .33, -.66), (.648, .338, -.60), (.652, .33, -.54), (.668, .30, -.49)], .0022, 'metal', 4, 1)
 tube('bretelle', [(.66, .33, -.55), (.61, .22, -.50), (.60, .08, -.46), (.56, .018, -.42), (.52, .018, -.50)], .008, 'sac')
+for q in set(bpy.data.objects) - avant_sac: q.data.transform(Matrix.Translation(P(.30, 0, .345)))   # rangé sous le bureau, il ne bouche plus le tiroir du bas
 lathe('bouteille', .50, .012, -.62, [(0, 0), (.036, .002), (.040, .02), (.038, .05), (.040, .06), (.038, .09), (.040, .10), (.040, .185), (.030, .23), (.015, .262), (.014, .275)], 'eau', 20); lathe('bouchon', .50, .285, -.62, [(.016, 0), (.016, .016), (0, .017)], 'pvc', 14); lathe('etiqb', .50, .125, -.62, [(.0408, 0), (.0408, .055)], 'bleu', 20)
 
 # ---------- collisions (mètres) ----------
 solid(bx0 - .03, bx1, 0, .80, -Z, -Z + .13, k='bois'); solid(bx0 - .03, bx0, 0, .80, -Z, bz1, k='bois'); solid(bx1 - .03, X, 0, .80, -Z, bz1, k='bois')
-solid(bx0, bx1, 0, .47, -Z, bz1, k='tissu')
-solid(kx0, X, ky - .034, ky, kz0, kz1, k='bois'); solid(kx0, X, 0, ky, kz0, kz0 + .42, k='bois'); solid(sx - .01, sx + .035, ky + .11, ky + .435, sz0, sz1, k='verre'); solid(sx + .03, sx + .07, ky, ky + .3, .20, .24, k='metal')
-solid(1.0, 1.125, ky, ky + .03, -.03, .34, k='plast'); solid(.985, 1.44, 0, .50, .50, .72, k='metal'); solid(.93, 1.11, ky, ky + .078, -.45, -.35, .35, 'tissu')
+solid(bx0, bx1, .16, .47, -Z, bz1, k='tissu')   # on peut se glisser sous le lit
+solid(kx0, X, ky - .034, ky, kz0, kz1, k='bois'); 
+for a in ((kz0, kz0 + .032), (kz0 + .391, kz0 + .42)): solid(kx0, X, 0, ky - .02, *a, k='bois')
+solid(kx1 - .04, X, 0, ky - .02, kz0, kz0 + .42, k='bois')
+for y0, h, fd in TIR: top = y0 + h; solid(kx0, X, 0 if y0 < .1 else fd - .007, fd, kz0, kz0 + .42, k='bois'); solid(kx0, kx0 + .04, y0, top - TH, kz0, kz0 + .42, k='bois'); solid(kx0, kx0 + .04, top - TH, top + .003, kz0, TC - TW, k='bois'); solid(kx0, kx0 + .04, top - TH, top + .003, TC + TW, kz0 + .42, k='bois')
+solid(1.27, 1.40, y0_, y0_ + .125, TC - .17, TC - .05, .1, 'carton'); solid(1.24, 1.42, y0_, y0_ + .022, TC + .05, TC + .17, k='carton'); solid(.925, .985, y0_, y0_ + .075, TC - .055, TC + .055, k='bois'); solid(1.28, 1.40, y1_, y1_ + .055, TC - .165, TC - .075, .12, 'carton'); solid(1.297, 1.363, y1_, y1_ + .036, TC + .078, TC + .143, k='plast'); solid(1.225, 1.265, y2, y2 + .05, TC, TC + .04, k='metal'); solid(1.10, 1.14, y2, y2 + .05, TC + .095, TC + .135, k='metal'); solid(1.30, 1.42, y2, y2 + .012, TC + .06, TC + .16, k='carton')
+solid(.915, 1.015, ky, ky + .10, -.765, -.665, k='tissu'); solid(1.25, 1.32, ky, ky + .03, -.72, -.58, .25, 'plast'); solid(.60, .92, 0, .115, -1.62, -1.34, .12, 'carton'); solid(-.42, -.18, 0, .10, -1.30, -1.08, -.2, 'carton')
+solid(sx - .01, sx + .035, ky + .11, ky + .435, sz0, sz1, k='verre'); solid(sx + .03, sx + .07, ky, ky + .3, .20, .24, k='metal')
+solid(1.0, 1.125, ky, ky + .03, -.03, .34, k='plast'); solid(.985, 1.44, 0, .50, .50, .72, k='metal'); solid(1.065, 1.245, ky, ky + .07, -.47, -.37, .35, 'tissu')
 solid(ex0, X, 0, eh, ez0, ez1, k='bois'); solid(X - .30, X, 0, H, 1.385, Z, k='mur'); solid(1.02, 1.34, eh, eh + .184, 1.02, 1.16, k='carton'); solid(.95, 1.01, eh, eh + .09, 1.24, 1.30, k='plast')
 solid(-.02, .64, 0, .43, Z - .215, Z, k='carton')
 solid(tx0, tx1, tyy - .032, tyy, tz0, tz1, k='pierre')
 for a in ((-1.16, .22), (-1.40, .22), (-1.16, -.55), (-1.40, -.55), (-1.16, -1.45)): solid(a[0] - .03, a[0] + .03, 0, tyy, a[1] - .03, a[1] + .03, k='metal')
 solid(-1.40, -1.12, tyy, yy, -.02, .30, k='carton'); solid(-1.42, -1.12, tyy, tyy + .20, -1.56, -1.02, k='tissu'); solid(-1.36, -1.25, tyy, tyy + .065, -.30, -.08, -.3, 'carton'); solid(-1.40, -1.26, tyy, tyy + .025, -.77, -.63, k='metal')
-solid(hx - .22, hx + .27, .39, .51, hz - .25, hz + .25, k='tissu'); solid(hx - .43, hx - .19, .40, 1.17, hz - .30, hz + .30, k='tissu'); solid(hx - .19, hx + .22, .69, .74, hz - .315, hz - .265, k='plast'); solid(hx - .19, hx + .22, .69, .74, hz + .265, hz + .315, k='plast'); solid(hx - .05, hx + .05, 0, .40, hz - .05, hz + .05, k='metal')
-solid(rx - .075, rx + .075, 0, .62, rz - .21, rz + .25, ra, 'metal'); solid(.66, .85, 0, .38, -.75, -.45, k='tissu'); solid(.46, .54, 0, .28, -.66, -.58, k='plast')
+solid(hx - .24, hx + .27, .40, .515, hz - .25, hz + .25, k='tissu'); solid(hx - .40, hx - .20, .42, 1.20, hz - .26, hz + .26, k='tissu'); solid(hx - .22, hx + .20, .73, .785, hz - .325, hz - .27, k='plast'); solid(hx - .22, hx + .20, .73, .785, hz + .27, hz + .325, k='plast'); solid(hx - .05, hx + .05, 0, .40, hz - .05, hz + .05, k='metal')
+solid(rx - .075, rx + .075, 0, .62, rz - .21, rz + .25, ra, 'metal'); solid(.96, 1.15, 0, .38, -.40, -.105, k='tissu'); solid(.46, .54, 0, .28, -.66, -.58, k='plast')
 # relief de la couette, mesuré par rayons depuis le dessus
 dg = bpy.context.evaluated_depsgraph_get(); sc = bpy.context.scene; hf = dict(x0=-.95, z0=-1.68, dx=.06, dz=.06, nx=40, nz=24, h=[])
 for j in range(hf['nz']):
@@ -302,7 +500,7 @@ for j in range(hf['nz']):
             e = q.evaluated_get(dg); ok, loc, nn, ix = e.ray_cast(P(x, 1.4, z), Vector((0, 0, -1)))
             if ok: y = max(y, loc.z)
         hf['h'].append(round(y, 3))
-json.dump(dict(solides=SOL, relief=hf, zone=dict(x0=kx0 - .02, x1=X, z0=kz0 - .10, z1=-.42, y0=0, y1=H), ampoule=[bxx, H - .22, bz]), open(os.path.join(OUT, 'chambre.json'), 'w'), separators=(',', ':'))
+json.dump(dict(solides=SOL, relief=hf, tiroirs=[dict(x=kx0, xf=kx1 - .04, z=TC, w=TW, bas=y0 + h - TH, haut=y0 + h, fond=fd) for y0, h, fd in TIR], ampoule=[bxx, H - .22, bz]), open(os.path.join(OUT, 'chambre.json'), 'w'), separators=(',', ':'))
 
 # ---------- assemblage, dépliage, lumière ----------
 obs = [o for o in bpy.data.objects if o.type == 'MESH']
@@ -325,6 +523,9 @@ def light(n, typ, p, e, col, size, rot=None):
 light('amp', 'POINT', (bxx, H - .30, bz), 62, (1, .955, .87), .05)
 light('ecr', 'AREA', (sx - .02, ky + .28, .22), 2.2, (.35, .55, 1), (.3, .5), (0, math.pi / 2, 0))
 light('pc', 'POINT', (.93, .30, .61), .6, (.75, .2, 1), .06)
+# lueur faible dans les tiroirs et sous le lit : sombre, mais lisible
+for (y0, h, fd), e in zip(TIR, (.10, .07, .07)): light('tir', 'AREA', (1.16, (y0 + h if y0 < .1 else y0 + h) - .012, TC), e * LUE, (1, .86, .66), (.34, .30), (0, 0, 0))
+light('lit', 'AREA', (.4, .150, -1.25), .30 * LUE, (.75, .85, 1), (1.7, .7), (0, 0, 0))
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
 for q in w.node_tree.nodes:
     if q.type == 'BACKGROUND': q.inputs[0].default_value = (.7, .8, 1, 1); q.inputs[1].default_value = .02
