@@ -1,1 +1,23 @@
-{"name":"territoire","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"vite --port 5192 --strictPort","build":"vite build","preview":"vite preview --port 5193 --strictPort","test":"node tests/equilibre.mjs"},"dependencies":{"@fontsource-variable/saira":"^5.3.1","peerjs":"^1.5.5","three":"^0.188.0"},"devDependencies":{"sharp":"^0.35.6","vite":"^8.4.6"}}
+{
+  "name": "territoire",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5192 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5193 --strictPort",
+    "test": "node tests/equilibre.mjs",
+    "format": "prettier --write src tests"
+  },
+  "dependencies": {
+    "@fontsource-variable/saira": "^5.3.1",
+    "peerjs": "^1.5.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.6"
+  }
+}
