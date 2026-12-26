@@ -59,6 +59,7 @@ if (veut('modeles'))
   for (const f of ['robots.glb', 'decors.glb']) fs.copyFileSync(`${S}/rb/${f}`, `${O}/${f}`);
 for (const k of demande.robot || []) {
   const f = `${O}/robots.glb`;
+  if (!fs.existsSync(`${S}/rb/robots-${k}.glb`)) arrete(`Il manque le modèle de ${k} : ${S}/rb/robots-${k}.glb (voir outils/robots.py)`);
   fs.writeFileSync(f, remplace(fs.readFileSync(f), fs.readFileSync(`${S}/rb/robots-${k}.glb`), k));
   console.log(`modèle : ${k}`);
 }
@@ -112,6 +113,7 @@ if (veut('bruits', 'sons')) {
 if (veut('voix', 'sons'))
   for (const k of (!('sons' in demande) && demande.voix) || ORDRE) {
     const [f, debut, vitesse, pause = 0.3] = PERSOS[k].ter.prise;
+    if (!fs.existsSync(`${S}/voix/${f}.wav`)) arrete(`Il manque la voix de ${k} : ${S}/voix/${f}.wav`);
     execFileSync('ffmpeg', [
       ...['-v', 'error', '-y', ...(debut == null ? [] : ['-ss', String(debut)]), '-i', `${S}/voix/${f}.wav`, '-af'],
       `silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=-1:stop_duration=${pause}:stop_threshold=-38dB,${vitesse == null ? '' : `atempo=${vitesse},`}loudnorm=I=-17:TP=-2`,

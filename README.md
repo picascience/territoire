@@ -56,13 +56,17 @@ Il n'y a pas de musique, seulement des bruitages.
 npm install
 npm run dev
 npm run build
+npm run verif                    # compilation et courte partie simulée, en quelques secondes
 node tests/equilibre.mjs 8 2     # équilibre entre les robots
+node tests/equilibre.mjs 8 2 --robot=lucas   # seulement les duels d'un robot
 node tests/niveaux.mjs 16        # difficulté : joueurs simulés contre chaque niveau
 node tests/cache.mjs 24          # cache-cache, planques et tiroirs
 node tests/reseau.mjs            # partie à trois navigateurs (serveur de dev lancé)
 node tests/reseau.mjs cache       # la même chose en cache-cache
 node tests/froid.mjs "http://localhost:5192/?debug" 9511   # temps du tout premier lancement
 ```
+
+Chaque robot tient dans un fichier, `src/robots/<nom>.js`. Le rôle des autres fichiers et la recette pour ajouter un robot sont dans `CLAUDE.md`.
 
 La chambre et les robots sont modélisés et éclairés dans Blender par `outils/chambre.py`, `outils/robots.py` et `outils/decors.py`. Les portraits du menu viennent du jeu lui-même (`outils/portraits.mjs`). Les photos d'origine ne sont pas dans le dépôt.
 
