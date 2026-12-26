@@ -58,7 +58,7 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 8. Portrait : `node outils/portraits.mjs` (mode d'emploi en tête du fichier) crée `public/a/p/<nom>.webp`. Il refait tous les portraits : ne garder que le nouveau.
 9. Ouvrir le jeu avec `?debug`, essayer tir, techniques et territoire. Lancer les tests complets, ajouter le robot au tableau du README.
 
-`<travail>` : dossier hors dépôt avec `rb/` (modèles), `voix/`, `texout/` et `chf/` (chambre), `ga/kenney/` (bruitages).
+`<travail>` : le dossier `travail/`, gardé sur le PC et ignoré par git, avec `rb/` (modèles), `voix/`, `texout/` et `chf/` (chambre), `ga/kenney/` (bruitages).
 
 ### Dans un fichier de robot
 

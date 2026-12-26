@@ -3,3 +3,5 @@ dist
 # photos privées de la chambre : jamais dans le dépôt public
 Territoire image
 *.HEIC
+# fichiers bruts (voix, textures, lumière, modèles) : gardés sur le PC
+/travail
