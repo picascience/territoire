@@ -1,23 +1,10 @@
-// node tests/equilibre.mjs [parties par duel] [niveau] : duels entre tous les robots, répartis sur plusieurs cœurs
+// node tests/equilibre.mjs [parties par duel] [niveau] [--robot=nom] : duels entre tous les robots, ou seulement ceux d'un robot, répartis sur plusieurs cœurs
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { Sim } from '../src/sim.js';
 import { Bot, graphe } from '../src/bot.js';
-import { ORDRE } from '../src/robots/index.js';
+import { PERSOS, ORDRE } from '../src/robots/index.js';
 import { SALLE } from '../src/arene.js';
-const TER = {
-  karim: 'coup',
-  sied: 'bande',
-  lame: 'coupe',
-  pole: 'bascule',
-  piston: 'presse',
-  givre: 'fige',
-  bobine: 'cage',
-  ressort: 'vague',
-  dylan: 'courbe',
-  vatsan: 'ballon',
-  lucas: 'royaume',
-};
 if (!isMainThread) {
   const { duels, N, L } = workerData,
     r = { V: {}, src: {}, TK: {}, hors: 0, ter: 0, tm: 0, np: 0, duel: [] };
@@ -65,14 +52,23 @@ if (!isMainThread) {
   }
   parentPort.postMessage(r);
 } else {
-  const N = +process.argv[2] || 4,
-    L = +(process.argv[3] ?? 2),
+  const args = process.argv.slice(2).filter((a) => !a.startsWith('--')),
+    robot = process.argv.find((a) => a.startsWith('--robot='))?.slice(8),
+    N = +args[0] || 4,
+    L = +(args[1] ?? 2),
     g = graphe(),
     nw = Math.min(8, Math.max(1, availableParallelism() - 2)),
     P = Array.from({ length: nw }, () => []);
+  if (robot !== undefined && !ORDRE.includes(robot)) {
+    console.error(`Robot inconnu : ${robot}. Robots : ${ORDRE.join(', ')}`);
+    process.exit(1);
+  }
   let k = 0;
   for (let i = 0; i < ORDRE.length; i++)
-    for (let j = i + 1; j < ORDRE.length; j++) P[k++ % nw].push([ORDRE[i], ORDRE[j]]);
+    for (let j = i + 1; j < ORDRE.length; j++)
+      if (!robot || robot === ORDRE[i] || robot === ORDRE[j]) P[k++ % nw].push([ORDRE[i], ORDRE[j]]);
+  // duels joués par le robot a
+  const duels = (a) => P.flat().filter((d) => d.includes(a)).length;
   console.log('points de passage', g.length, 'isolés', g.filter((n) => !n.v.length).length);
   const T = {
       V: Object.fromEntries(ORDRE.map((a) => [a, [0, 0]])),
@@ -88,7 +84,7 @@ if (!isMainThread) {
       for (const q in b) a[q] = (a[q] || 0) + b[q];
     };
   await Promise.all(
-    P.map(
+    P.filter((d) => d.length).map(
       (duels) =>
         new Promise((ok, ko) => {
           const w = new Worker(new URL(import.meta.url), { workerData: { duels, N, L } });
@@ -128,14 +124,14 @@ if (!isMainThread) {
   );
   console.log(
     'dégâts par territoire :',
-    Object.entries(TER)
-      .map(([a, z]) => a + ' ' + ((T.src[a + '.T' + z] || 0) / (T.TK[a] || 1)).toFixed(0))
-      .join(', '),
+    ORDRE.map((a) => a + ' ' + ((T.src[a + '.T' + PERSOS[a].ter.zone] || 0) / (T.TK[a] || 1)).toFixed(0)).join(', '),
   );
   console.log(
     Object.entries(T.src)
+      // moyenne par partie jouée par le robot
+      .map(([a, v]) => [a, Math.round(v / (duels(a.split('.')[0]) * N))])
       .sort((a, b) => b[1] - a[1])
-      .map(([a, v]) => a + ' ' + Math.round(((v / T.np) * ORDRE.length) / 2))
+      .map((q) => q.join(' '))
       .join(' | '),
   );
   process.exit(T.hors ? 1 : 0);

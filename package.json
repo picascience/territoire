@@ -7,6 +7,7 @@
     "dev": "vite --port 5192 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5193 --strictPort",
+    "verif": "node tests/verif.mjs",
     "test": "node tests/equilibre.mjs",
     "format": "prettier --write src tests"
   },
