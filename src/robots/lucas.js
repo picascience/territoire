@@ -140,6 +140,8 @@ float sdC(vec2 p){
       const c = (S.ban = R() < 0.7 ? 1 - (S.ban || 0) : S.ban || 0);
       Z({ y0: 'royaume', c, x: T.m[c * 2], y: T.m[4 + c], z: T.m[c * 2 + 1], r: 2.9, tel: 1.6, life: 2.05, d: 21 });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['lucas-defaut-21', null, null, 0.35],
     voix({ F, ch, plus }) {
       ch(F('lowshelf', 240, 7), F('peaking', 1800, 3));
       plus(0.024, 0.4, 0.3);

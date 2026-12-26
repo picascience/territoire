@@ -89,6 +89,8 @@ export default {
         Z({ y0: 'presse', x: q.x, y: solSous(q.x, q.z, p.y + 0.4)[0], z: q.z, r: 2.3, tel: 0.8, life: 1.35, d: 21 });
       }
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['piston-6', 0, 1.06],
     voix({ c, F, ch, plus }) {
       ch(F('lowshelf', 260, 8));
       const w = c.createWaveShaper();

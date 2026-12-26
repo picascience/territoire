@@ -59,6 +59,8 @@ export default {
       T.n = 1.15;
       Z({ y0: 'vague', x: T.x, y: T.y, z: T.z, r: T.r, tel: 0.4, life: 1.95, d: 13 });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['ressort-11', 0, 1],
     voix({ c, s, F, osc, ch, plus }) {
       osc('sine', 7.5, 55, s.detune);
       ch(F('peaking', 1200, 4));

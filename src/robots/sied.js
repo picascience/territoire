@@ -84,6 +84,8 @@ export default {
             d: 18,
           });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['sied-11', 0, 1],
     voix({ c, F, ch }) {
       ch(F('highpass', 330), F('peaking', 1500, 7), F('lowpass', 3600));
       const w = c.createWaveShaper();

@@ -1,8 +1,9 @@
-# Modélise les onze robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie>
+# Modélise les onze robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie> [nom]
+# Avec un nom, exporte seulement ce robot dans robots-<nom>.glb ; « node outils/assets.mjs <travail> robot=<nom> » le met ensuite dans le jeu.
 # Chaque pièce est placée par rapport à son articulation ; le jeu assemble et anime. Avant = -Z, Y vers le haut.
 import bpy, bmesh, sys, os, math
 from mathutils import Vector, Matrix
-OUT = os.path.abspath(sys.argv[sys.argv.index('--') + 1]); os.makedirs(OUT, exist_ok=True)
+A = sys.argv[sys.argv.index('--') + 1:]; OUT = os.path.abspath(A[0]); SEUL = A[1] if len(A) > 1 else None; os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 P = lambda x, y, z: Vector((x, -z, y)); G = {}; CUR = ['', '']
 def add(bm, m, bev=0, seg=2, rot=None, at=None, mir=False):
@@ -209,11 +210,14 @@ box('accent', .42, .030, .05, (0, .480, .270), None, .010)
 part('lucas', ('brasD', 'brasG')); box('accent', .16, .045, .21, (.045, .070, 0), (0, 0, -.28), .020, top=(.8, .85), seg=3); box('base', .15, .05, .19, (.050, .030, 0), (0, 0, -.35), .018)
 for i in range(6): cyl('accent', .010, .045, (.118, .012, -.080 + i * .032), 'y', seg=10, bev=.003)
 part('lucas', ('avantD', 'avantG')); ring('accent', .064, .010, (0, -.215, 0), 'y'); coeur('lumiere', .030, .020, (0, -.140, -.064)); part('lucas', ('jambeD', 'jambeG')); coeur('lumiere', .026, .016, (0, .002, -.082)); box('accent', .10, .016, .13, (0, -.315, .012), None, .004)
+if SEUL and SEUL not in S: sys.exit(f"Robot inconnu : {SEUL}. Robots : {', '.join(S)}")
+FIC = os.path.join(OUT, f'robots-{SEUL}.glb' if SEUL else 'robots.glb')
 tot = 0
 for (r, p, m), bm in G.items():
+    if SEUL and r != SEUL: continue
     bmesh.ops.triangulate(bm, faces=bm.faces[:]); me = bpy.data.meshes.new(f'{r}.{p}.{m}'); bm.to_mesh(me); tot += len(me.polygons); o = bpy.data.objects.new(f'{r}-{p}-{m}', me); bpy.context.collection.objects.link(o)
     for q in me.polygons: q.use_smooth = True
     me.set_sharp_from_angle(angle=math.radians(38))
 print('TRIS', tot)
-bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'robots.glb'), export_format='GLB', export_materials='NONE', export_texcoords=False, export_apply=True, export_animations=False)
-print('OK', os.path.getsize(os.path.join(OUT, 'robots.glb')), S)
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=FIC, export_format='GLB', export_materials='NONE', export_texcoords=False, export_apply=True, export_animations=False)
+print('OK', os.path.getsize(FIC), S)

@@ -114,6 +114,8 @@ float hexa(vec2 p){
           d: 22,
         });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['vatsan-lame-21', null, null, 0.35],
     voix({ c, F, osc, ch, plus }) {
       const g = c.createGain();
       g.gain.value = 0.74;

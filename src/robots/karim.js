@@ -96,6 +96,8 @@ float khatam(vec2 p){
       T.n = 0.7;
       for (const p of cib) Z({ y0: 'coup', c: p.id, x: p.x, y: p.y, z: p.z, r: 1, tel: 0.42, life: 0.8, d: 6 });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['karim-6', 2.55, 1.08],
     voix({ F, ch, plus }) {
       ch(F('lowshelf', 200, 6));
       plus(0.011, 0.55, 0.45);

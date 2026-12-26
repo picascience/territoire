@@ -78,6 +78,8 @@ export default {
       T.n = 1.3;
       Z({ y0: 'fige', x: T.x, y: T.y, z: T.z, r: T.r, tel: 0.85, life: 1.25, d: 17 });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['givre-42', 0, 1.06],
     voix({ F, ch, plus }) {
       ch(F('highpass', 210), F('highshelf', 4200, 9));
       plus(0.09, 0.4, 0.55);

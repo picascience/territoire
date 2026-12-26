@@ -148,6 +148,8 @@ export default {
         d: 28,
       });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['dylan-sied-21', null, null, 0.35],
     voix({ F, ch, plus }) {
       ch(F('highpass', 140), F('peaking', 2800, 5));
       plus(0.012, 0.4, 0.3);

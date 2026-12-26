@@ -72,6 +72,8 @@ export default {
         d: 17,
       });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['bobine-6', 0, 1],
     voix({ c, F, osc, ch }) {
       const g = c.createGain();
       g.gain.value = 0.66;

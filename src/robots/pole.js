@@ -123,6 +123,8 @@ float dipole(vec2 p,float s){
       T.n = 2.3;
       Z({ y0: 'bascule', x: T.x, y: T.y, z: T.z, r: T.r, tel: 0.7, life: 1.5, d: 17 });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['pole-42', 0, 1],
     voix({ s, ret, osc, sor }) {
       for (const [d, f] of [
         [0.013, 0.31],

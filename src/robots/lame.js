@@ -70,6 +70,8 @@ export default {
         d: 13,
       });
     },
+    // prise de la voix pour outils/assets.mjs : fichier, début en s, vitesse, pause la plus longue en s (0.3)
+    prise: ['lame-5', 0, 1.12],
     voix({ c, F, osc, ch, plus }) {
       const g = c.createGain();
       g.gain.value = 0.72;

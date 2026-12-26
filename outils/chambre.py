@@ -1,9 +1,15 @@
 # Construit la chambre de Karim dans Blender, calcule la lumière (lightmap) et exporte.
-# blender -b --factory-startup -P chambre.py -- <dossier textures> <dossier sortie> [échantillons] [taille]
+# blender -b --factory-startup -P chambre.py -- <dossier textures> <dossier sortie> [échantillons] [taille] [--force]
+# Si ni ce fichier ni les textures n'ont changé depuis la chambre du jeu, s'arrête tout de suite (--force pour recalculer quand même).
 # Repère du jeu en mètres, Y vers le haut : +X mur du bureau, -X mur de la table grise, -Z fenêtre, +Z porte.
-import bpy, bmesh, sys, os, json, math, random
+import bpy, bmesh, sys, os, json, math, random, hashlib
 from mathutils import Vector, Matrix, noise
-A = sys.argv[sys.argv.index('--') + 1:]; TEX, OUT = os.path.abspath(A[0]), os.path.abspath(A[1]); SPP = int(A[2]) if len(A) > 2 else 64; SIZE = int(A[3]) if len(A) > 3 else 2048
+A = [a for a in sys.argv[sys.argv.index('--') + 1:] if a != '--force']; TEX, OUT = os.path.abspath(A[0]), os.path.abspath(A[1]); SPP = int(A[2]) if len(A) > 2 else 64; SIZE = int(A[3]) if len(A) > 3 else 2048
+# même calcul que outils/empreinte.mjs
+ICI = os.path.dirname(os.path.abspath(__file__)); sha = lambda b: hashlib.sha256(b).hexdigest(); lis = lambda f: open(f, 'rb').read()
+EMP = sha('\n'.join([sha(lis(os.path.abspath(__file__)).replace(b'\r', b''))] + [f + ' ' + sha(lis(os.path.join(TEX, f))) for f in sorted(os.listdir(TEX)) if f.endswith('.jpg')]).encode())
+DEJA = os.path.join(ICI, 'chambre.empreinte')
+if '--force' not in sys.argv and os.path.exists(DEJA) and lis(DEJA).decode().strip() == EMP: print("Chambre inchangée : rien à recalculer (--force pour recalculer quand même)"); sys.exit(0)
 LUE = float(os.environ.get('LUE', 1)); random.seed(7); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 X, Z, H = 1.475, 1.8, 2.5
@@ -551,4 +557,5 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH']:
     m = o.data.materials[o.data.polygons[0].material_index] if len(o.data.materials) > 1 else o.data.materials[0]; o.name = m.name; c = list(m['col']); nm = bpy.data.materials.new('x_' + m.name); o.data.materials.clear(); o.data.materials.append(nm); o['c'] = c
     for p in o.data.polygons: p.material_index = 0
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'chambre.glb'), export_format='GLB', use_selection=False, export_materials='NONE', export_extras=True, export_cameras=False, export_lights=False, export_apply=True, export_animations=False)
+open(os.path.join(OUT, 'chambre.empreinte'), 'w').write(EMP + '\n')
 print('OK', os.path.getsize(os.path.join(OUT, 'chambre.glb')))
