@@ -106,6 +106,12 @@ function toile(n) {
     g.fillStyle = '#d21034';
     croissant(g, 384, 256, 128, 102.4, 32, 0);
     etoile(g, 424, 256, 64, Math.PI);
+  } else if (n === 'turquie') {
+    g.fillStyle = '#e30a17';
+    g.fillRect(0, 0, 768, 512);
+    g.fillStyle = '#fff';
+    croissant(g, 256, 256, 128, 102.4, 32, 0);
+    etoile(g, 420, 256, 64, Math.PI);
   } else {
     g.fillStyle = '#01411c';
     g.fillRect(0, 0, 768, 512);

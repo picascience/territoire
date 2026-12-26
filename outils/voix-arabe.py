@@ -1,8 +1,9 @@
+# Voix des territoires en arabe, en turc et en japonais (Chatterbox Multilingual) : python voix-arabe.py <travail>/voix
 import sys, torch, torchaudio, os
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 D = sys.argv[1]; m = ChatterboxMultilingualTTS.from_pretrained(device='cpu'); C0 = m.conds
-T = {'dylan': ('ar', 'تَوْسِيعُ المَجَالِ! المُبَرْهَنَةُ الأَخِيرَةُ!'), 'lucas': ('ar', 'تَوْسِيعُ المَجَالِ! مَمْلَكَةُ الرَّايَتَيْنِ!'), 'vatsan': ('ja', '領域展開！究極アリーナ！')}
-P = {'dylan': [None, 'sied', 'karim'], 'lucas': [None, 'piston', 'karim'], 'vatsan': ['lame', None]}
+T = {'dylan': ('ar', 'تَوْسِيعُ المَجَالِ! المُبَرْهَنَةُ الأَخِيرَةُ!'), 'lucas': ('ar', 'تَوْسِيعُ المَجَالِ! مَمْلَكَةُ الرَّايَتَيْنِ!'), 'vatsan': ('ja', '領域展開！究極アリーナ！'), 'kenan': ('tr', 'Alan genişletme! Büyük Döner Meclisi!'), 'houssam': ('ja', '領域展開！無限サーバー！')}
+P = {'dylan': [None, 'sied', 'karim'], 'lucas': [None, 'piston', 'karim'], 'vatsan': ['lame', None], 'kenan': [None, 'piston', 'sied'], 'houssam': [None, 'lame', 'givre']}
 for g in (7, 21):
     for k, (l, t) in T.items():
         for r in P[k]:

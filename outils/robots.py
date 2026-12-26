@@ -1,4 +1,4 @@
-# Modélise les onze robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie> [nom]
+# Modélise les treize robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie> [nom]
 # Avec un nom, exporte seulement ce robot dans robots-<nom>.glb ; « node outils/assets.mjs <travail> robot=<nom> » le met ensuite dans le jeu.
 # Chaque pièce est placée par rapport à son articulation ; le jeu assemble et anime. Avant = -Z, Y vers le haut.
 import bpy, bmesh, sys, os, math
@@ -130,7 +130,24 @@ def tete(r, kind):
         cyl('accent', .090, .035, (0, .222, 0), 'y', r2=.094, bev=.006, seg=32)
         for i in range(8): a = (i + .5) / 8 * math.tau; h = .075 if i % 2 else .052; pointe('accent', .021, h, (.086 * math.sin(a), .238, .086 * math.cos(a)), (math.cos(a) * .16, 0, -math.sin(a) * .16)); boule('lumiere' if i % 2 else 'metal', .0095, (.097 * math.sin(a), .243 + h, .097 * math.cos(a)))
         for q in (-1, 1): cyl('accent', .032, .03, (q * .094, .120, 0), 'x', seg=24)
-for r, k in dict(karim=dict(W=1, A=1, F=1, L=1), sied=dict(W=1.1, A=1.05, F=1.05, L=1.06), lame=dict(W=.88, A=.88, F=.95, L=.9), pole=dict(W=.95, A=.95, F=1.05, L=.95), piston=dict(W=1.26, A=1.3, F=1.75, L=1.2), givre=dict(W=1.12, A=1.08, F=1.1, L=1.12), bobine=dict(W=.90, A=.90, F=1.0, L=.90), ressort=dict(W=.94, A=.92, F=1.12, L=.96), dylan=dict(W=.96, A=.95, F=1.02, L=.95), vatsan=dict(W=1.04, A=1.02, F=1.12, L=1.04), lucas=dict(W=1.08, A=1.04, F=1.06, L=1.05)).items(): robot(r, k); tete(r, r)
+    if kind == 'kenan':   # casque lisse du geek : bandeau, visière d'écran, écouteurs, micro et antenne wifi
+        box('base', .188, .19, .22, (0, .135, .005), bev=.055, seg=4, top=(.84, .84)); box('sombre', .164, .074, .05, (0, .142, -.092), bev=.022, seg=3); box('lumiere', .132, .009, .012, (0, .158, -.118), bev=.002)
+        for i in range(5): box('lumiere', .012, .012, .010, (-.048 + i * .024, .132, -.118), bev=.002)
+        ring('accent', .112, .012, (0, .140, .012), 'z', arc=.5, s2=8)
+        for q in (-1, 1): cyl('sombre', .050, .034, (q * .108, .130, .012), 'x', bev=.012, seg=28); cyl('accent', .036, .012, (q * .127, .130, .012), 'x', seg=24); cyl('lumiere', .014, .010, (q * .134, .130, .012), 'x', seg=16)
+        box('sombre', .009, .009, .115, (-.112, .078, -.052), (0, .22, 0), .003); boule('sombre', .014, (-.098, .074, -.112)); cyl('metal', .006, .085, (.112, .215, .030), 'y', seg=10, bev=0); boule('lumiere', .011, (.112, .262, .030))
+    if kind == 'houssam': # tête en bloc d'herbe, écran avec une invite de commande, casque de jeu
+        box('base', .200, .150, .200, (0, .115, 0), bev=.004, seg=1); box('accent', .206, .050, .206, (0, .214, 0), bev=.004, seg=1)
+        for i, h in enumerate((.034, .018, .042, .012, .030, .020)):
+            x = -.0858 + i * .0343
+            for q in (-1, 1): box('accent', .034, h, .010, (x, .190 - h / 2, q * .100), bev=.001, seg=1); box('accent', .010, h, .034, (q * .100, .190 - h / 2, x), bev=.001, seg=1)
+        box('sombre', .164, .092, .030, (0, .118, -.098), bev=.006); box('metal', .172, .006, .032, (0, .070, -.098), bev=.001)
+        for i in range(3): box('lumiere', .013, .013, .008, (.052 - i * .013, .144 - i * .013, -.114), bev=.001); box('lumiere', .013, .013, .008, (.052 - i * .013, .092 + i * .013, -.114), bev=.001)
+        box('lumiere', .042, .012, .008, (-.018, .092, -.114), bev=.001)
+        ring('sombre', .128, .013, (0, .140, .010), 'z', arc=.5, s2=8)
+        for q in (-1, 1): cyl('sombre', .054, .036, (q * .120, .122, .010), 'x', bev=.012, seg=28); ring('rouge' if q > 0 else 'bleu', .040, .006, (q * .139, .122, .010), 'x', seg=28); cyl('lumiere', .012, .010, (q * .139, .122, .010), 'x', seg=16)
+        box('sombre', .009, .009, .125, (-.122, .066, -.060), (0, .18, 0), .003); boule('sombre', .015, (-.110, .064, -.124))
+for r, k in dict(karim=dict(W=1, A=1, F=1, L=1), sied=dict(W=1.1, A=1.05, F=1.05, L=1.06), lame=dict(W=.88, A=.88, F=.95, L=.9), pole=dict(W=.95, A=.95, F=1.05, L=.95), piston=dict(W=1.26, A=1.3, F=1.75, L=1.2), givre=dict(W=1.12, A=1.08, F=1.1, L=1.12), bobine=dict(W=.90, A=.90, F=1.0, L=.90), ressort=dict(W=.94, A=.92, F=1.12, L=.96), dylan=dict(W=.96, A=.95, F=1.02, L=.95), vatsan=dict(W=1.04, A=1.02, F=1.12, L=1.04), lucas=dict(W=1.08, A=1.04, F=1.06, L=1.05), kenan=dict(W=1.03, A=1.02, F=1.08, L=1.02), houssam=dict(W=1.0, A=1.0, F=1.08, L=1.02)).items(): robot(r, k); tete(r, r)
 # --- signes propres à chacun
 part('karim', 'torse'); ring('accent', .082, .013, (0, .33, -.150)); cyl('sombre', .078, .02, (0, .33, -.142), 'z', seg=28); gem('lumiere', .05, .028, (0, .33, -.152))
 for i in range(12): a = i / 12 * math.tau; box('accent', .006, .014, .008, (.067 * math.sin(a), .33 + .067 * math.cos(a), -.153), (0, 0, a), .001)
@@ -210,6 +227,40 @@ box('accent', .42, .030, .05, (0, .480, .270), None, .010)
 part('lucas', ('brasD', 'brasG')); box('accent', .16, .045, .21, (.045, .070, 0), (0, 0, -.28), .020, top=(.8, .85), seg=3); box('base', .15, .05, .19, (.050, .030, 0), (0, 0, -.35), .018)
 for i in range(6): cyl('accent', .010, .045, (.118, .012, -.080 + i * .032), 'y', seg=10, bev=.003)
 part('lucas', ('avantD', 'avantG')); ring('accent', .064, .010, (0, -.215, 0), 'y'); coeur('lumiere', .030, .020, (0, -.140, -.064)); part('lucas', ('jambeD', 'jambeG')); coeur('lumiere', .026, .016, (0, .002, -.082)); box('accent', .10, .016, .13, (0, -.315, .012), None, .004)
+# Kenan : broche de kebab sur la poitrine, brassard de délégué, ordinateur à l'avant-bras gauche, broche et grils dans le dos
+part('kenan', 'torse'); cyl('sombre', .092, .026, (0, .335, -.136), 'z', seg=32); ring('accent', .090, .010, (0, .335, -.148), seg=36); cyl('metal', .006, .150, (0, .337, -.166), 'y', seg=10, bev=0)
+for i in range(6): cyl('rouge', .030 + i * .0055, .015, (0, .290 + i * .017, -.158), 'y', seg=20, bev=.004)
+box('accent', .070, .036, .012, (.120, .420, -.158), (.12, 0, 0), .004); box('base', .046, .007, .008, (.120, .426, -.166), (.12, 0, 0), .001); box('base', .030, .006, .008, (.112, .413, -.167), (.12, 0, 0), .001)
+cyl('metal', .010, .46, (0, .42, .245), 'y', seg=12, bev=0); cyl('sombre', .090, .022, (0, .205, .245), 'y', seg=28); boule('accent', .020, (0, .650, .245))
+for i in range(11): cyl('rouge', .046 + i * .0036 + (.004 if i % 2 else 0), .029, (0, .235 + i * .030, .245), 'y', seg=24, bev=.008)
+for q in (-1, 1):
+    box('sombre', .026, .32, .110, (q * .130, .385, .245), (0, 0, q * -.06), .008)
+    for i in range(4): box('lumiere', .010, .044, .072, (q * .114, .275 + i * .072, .245), (0, 0, q * -.06), .003)
+part('kenan', 'brasG'); box('accent', .150, .070, .155, (.0, -.135, 0), None, .012, top=(1.05, 1.05)); box('base', .006, .030, .060, (-.080, -.135, 0), None, .002)
+part('kenan', ('brasD', 'brasG')); box('base', .150, .075, .185, (.040, .045, 0), (0, 0, -.32), .028, top=(.78, .82), seg=3); box('accent', .156, .014, .192, (.044, .012, 0), (0, 0, -.32), .004)
+part('kenan', 'avantG'); box('sombre', .020, .200, .150, (-.074, -.135, 0), None, .006); box('lumiere', .006, .160, .118, (-.086, -.135, 0), None, .002)
+for i in range(5): box('sombre', .005, .008, .080 - (i * 37 % 5) * .010, (-.090, -.080 - i * .027, -.010), None, .001)
+part('kenan', 'avantD'); cyl('metal', .007, .34, (.074, -.150, -.010), 'y', seg=10, bev=0)
+for i in range(4): cyl('rouge' if i % 2 == 0 else 'accent', .023, .036, (.074, -.080 - i * .042, -.010), 'y', seg=16, bev=.007)
+part('kenan', ('jambeD', 'jambeG')); box('accent', .016, .19, .034, (.060, -.19, 0), None, .005); part('kenan', ('cuisseD', 'cuisseG')); box('sombre', .030, .105, .100, (.080, -.17, 0), None, .010)
+# Houssam : pioche en pixels sur la poitrine, clavier et souris aux avant-bras, tour de PC et ses ventilateurs dans le dos
+part('houssam', 'torse'); box('sombre', .190, .176, .040, (0, .345, -.146), None, .006); PX = .0165
+for j, l in enumerate(('..aaaaa..', '.aaaaaaa.', '.....maaa', '....mm.aa', '...mm..aa', '..mm...aa', '.mm.....a', 'mm.......', 'm........')):
+    for i, q in enumerate(l):
+        if q != '.': box('lumiere' if q == 'a' else 'metal', PX, PX, .012, ((4 - i) * PX, .345 + (4 - j) * PX, -.168), None, .001, seg=1)
+box('sombre', .250, .400, .130, (0, .390, .285), None, .010); box('metal', .262, .012, .138, (0, .592, .285), None, .003); box('metal', .262, .012, .138, (0, .188, .285), None, .003)
+for i, c in enumerate(('rouge', 'lumiere', 'bleu')):
+    y = .510 - i * .122; ring(c, .050, .007, (0, y, .353), 'z', seg=32, s2=8); cyl('metal', .012, .014, (0, y, .353), 'z', seg=16)
+    for k in range(6): a = k / 6 * math.tau; box('metal', .013, .034, .004, (.027 * math.sin(a), y + .027 * math.cos(a), .352), (0, 0, a), .001, seg=1)
+for q in (-1, 1): box('lumiere', .006, .340, .010, (q * .127, .390, .300), None, .002)
+part('houssam', ('brasD', 'brasG')); box('base', .150, .090, .170, (.045, .030, 0), None, .004, seg=1); box('accent', .156, .034, .176, (.045, .090, 0), None, .004, seg=1)
+for i, h in enumerate((.030, .014, .036, .022, .012)): box('accent', .008, h, .035, (.121, .074 - h / 2, -.070 + i * .035), None, .001, seg=1)
+part('houssam', 'avantG'); box('sombre', .018, .200, .130, (-.072, -.135, 0), None, .005)
+for i in range(6):
+    for j in range(4): box(('rouge', 'lumiere', 'bleu', 'accent')[(i + j) % 4] if (i * 3 + j) % 5 < 2 else 'metal', .012, .024, .024, (-.084, -.056 - i * .0315, -.045 + j * .030), None, .003, seg=1)
+part('houssam', 'avantD'); box('sombre', .030, .130, .080, (.072, -.140, 0), None, .013, top=(.8, .85), seg=3); box('metal', .008, .060, .004, (.088, -.105, 0), None, .001); cyl('lumiere', .010, .012, (.090, -.105, 0), 'z', seg=14); box('rouge', .034, .008, .084, (.072, -.185, 0), None, .002)
+part('houssam', ('jambeD', 'jambeG')); box('accent', .150, .028, .165, (0, -.060, .012), None, .003, seg=1)
+for i, h in enumerate((.022, .036, .014, .028)): box('accent', .034, h, .008, (-.051 + i * .034, -.074 - h / 2, -.070), None, .001, seg=1)
 if SEUL and SEUL not in S: sys.exit(f"Robot inconnu : {SEUL}. Robots : {', '.join(S)}")
 FIC = os.path.join(OUT, f'robots-{SEUL}.glb' if SEUL else 'robots.glb')
 tot = 0

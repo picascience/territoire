@@ -70,9 +70,9 @@ if (!TACT && M.q < 0) {
 // ------------------------------------------------------------------ menu
 let onglet = 0;
 const natif = (e, q, court) => {
-  e.lang = q.ar ? 'ar' : 'ja';
+  e.lang = q.ar ? 'ar' : q.tr ? 'tr' : 'ja';
   e.dir = q.ar ? 'rtl' : 'ltr';
-  e.textContent = court ? q.jp : (q.ar ? 'توسيع المجال · ' : '領域展開・') + q.jp;
+  e.textContent = court ? q.jp : (q.ar ? 'توسيع المجال · ' : q.tr ? 'Alan genişletme · ' : '領域展開・') + q.jp;
   return e;
 };
 function fiche(anime) {
@@ -1296,7 +1296,7 @@ function titreAnime(q) {
     }),
   );
   natif($('titre').querySelector('i'), q);
-  natif($('titre').querySelector('.fond'), q, 1).style.setProperty('--n', q.ar ? q.jp.length * 0.5 : q.jp.length);
+  natif($('titre').querySelector('.fond'), q, 1).style.setProperty('--n', q.jp.length * (q.ar ? 0.5 : q.tr ? 0.64 : 1));
 }
 /** ouverture d'un territoire : énergie qui se rassemble, colonne, dôme et ondes, avec les objets propres à chacun */
 function ouvreTer(X, f, k, e) {

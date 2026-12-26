@@ -41,7 +41,7 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 | `outils/robots.py`, `decors.py`, `chambre.py` | modèles Blender : robots, objets des territoires, chambre et sa lumière |
 | `outils/robot-glb.mjs`, `empreinte.mjs` | remplace un seul robot dans `robots.glb` ; dit si la chambre a changé |
 | `outils/portraits.mjs` | portraits du menu, à lancer avec le jeu ouvert |
-| `outils/voix-arabe.py` | synthèse des voix en arabe |
+| `outils/voix-arabe.py` | synthèse des voix en arabe, en turc et en japonais |
 
 ## Ajouter un robot
 
@@ -78,8 +78,8 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 | `npm run dev` | 1 s | le jeu sur http://localhost:5192 ; `?debug`, `?bot`, `?tact`, `?q=0..3` |
 | `npm run build` | 1 s | compile dans `dist/` |
 | `npm run format` | 1 s | Prettier sur `src` et `tests` |
-| `node tests/equilibre.mjs 8 2 --robot=<nom>` | 2 s | les dix duels d'un robot |
-| `node tests/equilibre.mjs 8 2` | 7 s | les 55 duels |
+| `node tests/equilibre.mjs 8 2 --robot=<nom>` | 2 s | les douze duels d'un robot |
+| `node tests/equilibre.mjs 8 2` | 7 s | les 78 duels |
 | `node tests/niveaux.mjs 16` | 9 s | difficulté des quatre niveaux |
 | `node tests/cache.mjs 24` | 11 s | cache-cache |
 | `node tests/reseau.mjs` | 38 s | partie en ligne ; serveur de dev lancé |

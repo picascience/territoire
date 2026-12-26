@@ -11,8 +11,10 @@ import ressort from './ressort.js';
 import dylan from './dylan.js';
 import vatsan from './vatsan.js';
 import lucas from './lucas.js';
+import kenan from './kenan.js';
+import houssam from './houssam.js';
 import { COMMUNES } from './commun.js';
-export const PERSOS = { karim, sied, lame, pole, piston, givre, bobine, ressort, dylan, vatsan, lucas };
+export const PERSOS = { karim, sied, lame, pole, piston, givre, bobine, ressort, dylan, vatsan, lucas, kenan, houssam };
 export const ORDRE = Object.keys(PERSOS);
 /** réunit un champ de tous les robots ; deux robots ne peuvent pas employer le même nom */
 const table = (champ, commun = {}) => {

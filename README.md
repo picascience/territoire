@@ -14,7 +14,7 @@ Trois modes : chacun pour soi, en équipes, cache-cache.
 
 Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est son appareil qui arbitre.
 
-## Les onze robots
+## Les treize robots
 
 | Robot | Tir | Technique 1 | Technique 2 | Extension du territoire |
 | --- | --- | --- | --- | --- |
@@ -29,8 +29,10 @@ Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est 
 | Dylan, le Savant | Symboles mathématiques | Exponentielle | Nombre d'or | Le Dernier Théorème |
 | Vatsan, le Gamer | Pixels | Voiture-fusée | Construction | L'Arène Ultime |
 | Lucas, le Roi de Cœur | Cœurs | Cœur brisé | Battement | Le Royaume aux Deux Drapeaux |
+| Kenan, le Délégué | Salade, tomate, oignon | Sauce piquante | Prise de parole | Le Conseil du Grand Kebab |
+| Houssam, le Geek | Touches de clavier | Bloc de TNT | Ctrl + Z | Le Serveur Infini |
 
-Une voix annonce chaque territoire en japonais (en arabe pour Dylan et Lucas), avec un timbre et un traitement propres à chaque robot.
+Une voix annonce chaque territoire en japonais (en arabe pour Dylan et Lucas, en turc pour Kenan), avec un timbre et un traitement propres à chaque robot.
 
 Chaque territoire a sa parade, dure 9 secondes et se brise si son auteur prend assez de dégâts.
 
@@ -72,4 +74,4 @@ La chambre et les robots sont modélisés et éclairés dans Blender par `outils
 
 ## Crédits
 
-Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Voix arabes : synthèse avec Chatterbox Multilingual (MIT). Symboles en relief : Noto Sans Math (OFL). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.
+Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Voix arabes, turque et voix de Houssam : synthèse avec Chatterbox Multilingual (MIT). Symboles en relief : Noto Sans Math (OFL). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.
