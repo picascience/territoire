@@ -7,7 +7,7 @@ const cache = process.argv.includes('cache'), PORT = cache ? 9421 : 9411, base =
 const tous = [], dors = t => new Promise(r => setTimeout(r, t)), procs = [], dossiers = [];
 async function nav(port, url) {
   const d = mkdtempSync(join(tmpdir(), 'terr-')); dossiers.push(d);
-  const p = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + d, '--window-size=800,450', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' }); procs.push(p);
+  const p = spawn(EDGE, ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--remote-debugging-port=' + port, '--user-data-dir=' + d, '--window-size=800,450', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' }); procs.push(p);
   let l; for (let i = 0; i < 60; i++) { try { l = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (l.some(q => q.type === 'page')) break; } catch { } await dors(250); }
   const ws = new WebSocket(l.find(q => q.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let n = 0; const att = new Map(), err = [];
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { att.get(m.id)?.(m); att.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') err.push(m.params.exceptionDetails.exception?.description?.slice(0, 300)); };

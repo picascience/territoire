@@ -14,7 +14,7 @@ Trois modes : chacun pour soi, en équipes, cache-cache.
 
 Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est son appareil qui arbitre.
 
-## Les huit robots
+## Les onze robots
 
 | Robot | Tir | Technique 1 | Technique 2 | Extension du territoire |
 | --- | --- | --- | --- | --- |
@@ -26,10 +26,17 @@ Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est 
 | Givre, le Glacial | Glaçons (ralentissent) | Blizzard | Armure de glace | Le Zéro Absolu |
 | Bobine, l'Électrique | Arc électrique | Foudre | Saut d'arc | La Cage de Foudre |
 | Ressort, le Bondissant | Billes qui rebondissent | Bond écrasant | Tremplin | Le Grand Rebond |
+| Dylan, le Savant | Symboles mathématiques | Exponentielle | Nombre d'or | Le Dernier Théorème |
+| Vatsan, le Gamer | Pixels | Voiture-fusée | Construction | L'Arène Ultime |
+| Lucas, le Roi de Cœur | Cœurs | Cœur brisé | Battement | Le Royaume aux Deux Drapeaux |
 
-Une voix annonce chaque territoire en japonais, avec un timbre et un traitement propres à chaque robot.
+Une voix annonce chaque territoire en japonais (en arabe pour Dylan et Lucas), avec un timbre et un traitement propres à chaque robot.
 
 Chaque territoire a sa parade, dure 9 secondes et se brise si son auteur prend assez de dégâts.
+
+## Niveau des robots adverses
+
+Quatre niveaux, réglables dès l'accueil : Tranquille (ils visent mal, frappent doucement et attaquent un par un), Normal, Costaud, Redoutable.
 
 ## Cache-cache
 
@@ -49,14 +56,16 @@ Il n'y a pas de musique, seulement des bruitages.
 npm install
 npm run dev
 npm run build
-node tests/equilibre.mjs 8 1     # équilibre entre les robots
+node tests/equilibre.mjs 8 2     # équilibre entre les robots
+node tests/niveaux.mjs 16        # difficulté : joueurs simulés contre chaque niveau
 node tests/cache.mjs 24          # cache-cache, planques et tiroirs
 node tests/reseau.mjs            # partie à trois navigateurs (serveur de dev lancé)
 node tests/reseau.mjs cache       # la même chose en cache-cache
+node tests/froid.mjs "http://localhost:5192/?debug" 9511   # temps du tout premier lancement
 ```
 
-La chambre et les robots sont modélisés et éclairés dans Blender par `outils/chambre.py` et `outils/robots.py`. Les photos d'origine ne sont pas dans le dépôt.
+La chambre et les robots sont modélisés et éclairés dans Blender par `outils/chambre.py`, `outils/robots.py` et `outils/decors.py`. Les portraits du menu viennent du jeu lui-même (`outils/portraits.mjs`). Les photos d'origine ne sont pas dans le dépôt.
 
 ## Crédits
 
-Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.
+Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Voix arabes : synthèse avec Chatterbox Multilingual (MIT). Symboles en relief : Noto Sans Math (OFL). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.

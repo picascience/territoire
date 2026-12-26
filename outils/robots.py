@@ -1,4 +1,4 @@
-# Modélise les huit robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie>
+# Modélise les onze robots (aucun visage) : blender -b --factory-startup -P robots.py -- <sortie>
 # Chaque pièce est placée par rapport à son articulation ; le jeu assemble et anime. Avant = -Z, Y vers le haut.
 import bpy, bmesh, sys, os, math
 from mathutils import Vector, Matrix
@@ -37,6 +37,28 @@ def gem(m, r, h, at, n=8, ax='z'):
     for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
     bm.faces.new(b); add(bm, m, 0, 0, (math.pi / 2, 0, 0) if ax == 'z' else None, at)
 def part(r, p): CUR[0], CUR[1] = r, p
+def orbite(m, R, r, at, inc):
+    """anneau penché autour de l'axe avant-arrière"""
+    bm = bmesh.new(); s2 = 8; V = []
+    for i in range(48):
+        a = i / 48 * math.tau; V.append([bm.verts.new(((R + r * math.cos(b / s2 * math.tau)) * math.cos(a), (R + r * math.cos(b / s2 * math.tau)) * math.sin(a), r * math.sin(b / s2 * math.tau))) for b in range(s2)])
+    for i in range(48):
+        for j in range(s2): bm.faces.new((V[i][j], V[(i + 1) % 48][j], V[(i + 1) % 48][(j + 1) % s2], V[i][(j + 1) % s2]))
+    bm.transform(Matrix.Rotation(-inc, 4, 'Y')); add(bm, m, 0, 0, None, at)
+def boule(m, r, at, seg=14):
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2 + 1, radius=r); add(bm, m, 0, 0, None, at)
+def pointe(m, r, h, at, rot):
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=r, radius2=.002, depth=h)
+    for v in bm.verts: v.co.z += h / 2
+    add(bm, m, 0, 0, rot, at)
+def coeur(m, t, ep, at, ax=0, bord=.25):
+    """cœur bombé, face vers l'avant ; t = demi-largeur"""
+    bm = bmesh.new(); n = 40; L = []
+    for i in range(n): a = i / n * math.tau; L.append((16 * math.sin(a) ** 3 / 16.5 * t, (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a) + 2.5) / 16.5 * t))
+    R_ = [[bm.verts.new((x * k, -y_, z * k)) for x, z in L] for k, y_ in ((1, -ep / 2), (1, 0), (.94, ep * .45), (.80, ep * .78), (.55, ep * .95))]
+    for a, b in zip(R_, R_[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(R_[-1]); bm.faces.new(R_[0][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); add(bm, m, 0, 0, None, at)
 S = {}
 def robot(r, k):
     """k : carrure, bras, poing, jambe"""
@@ -92,7 +114,22 @@ def tete(r, kind):
         cyl('base', .098, .115, (0, .125, 0), 'y', r2=.070, bev=.035, seg=28); box('sombre', .135, .050, .04, (0, .118, -.082), bev=.018); box('lumiere', .030, .022, .012, (-.032, .118, -.103), bev=.006); box('lumiere', .030, .022, .012, (.032, .118, -.103), bev=.006)
         for i in range(4): ring('accent', .026 - i * .003, .006, (0, .190 + i * .014, .01), 'y', seg=16, s2=6)
         cyl('lumiere', .015, .018, (0, .252, .01), 'y', seg=12)
-for r, k in dict(karim=dict(W=1, A=1, F=1, L=1), sied=dict(W=1.1, A=1.05, F=1.05, L=1.06), lame=dict(W=.88, A=.88, F=.95, L=.9), pole=dict(W=.95, A=.95, F=1.05, L=.95), piston=dict(W=1.26, A=1.3, F=1.75, L=1.2), givre=dict(W=1.12, A=1.08, F=1.1, L=1.12), bobine=dict(W=.90, A=.90, F=1.0, L=.90), ressort=dict(W=.94, A=.92, F=1.12, L=.96)).items(): robot(r, k); tete(r, r)
+    if kind == 'dylan':   # visière ronde entourée de deux orbites, comme un atome
+        cyl('base', .092, .17, (0, .135, 0), 'y', r2=.070, bev=.035, seg=32); box('sombre', .150, .070, .05, (0, .135, -.074), bev=.022, seg=3); box('lumiere', .115, .010, .012, (0, .150, -.101), bev=.003); box('lumiere', .070, .008, .012, (-.022, .126, -.101), bev=.002)
+        for q in (-1, 1): orbite('accent', .134, .0055, (0, .145, 0), q * .55); cyl('metal', .026, .03, (q * .092, .135, .0), 'x')
+        for a, q in ((.9, 1), (3.6, -1)): x, z = .134 * math.cos(a), .134 * math.sin(a); boule('lumiere', .015, (x * math.cos(.55), .145 + q * x * math.sin(.55), z))
+        cyl('metal', .008, .07, (.05, .250, .03), 'y', seg=10, bev=0); boule('lumiere', .012, (.05, .290, .03))
+    if kind == 'vatsan':  # casque profilé comme une voiture de course, aileron, écouteurs
+        box('base', .19, .19, .25, (0, .135, 0), bev=.05, seg=4, top=(.72, .74), shift=.02); box('sombre', .170, .062, .06, (0, .150, -.092), (.18, 0, 0), .020, seg=3); box('lumiere', .055, .013, .012, (-.040, .155, -.124), (0, 0, .28), .003); box('lumiere', .055, .013, .012, (.040, .155, -.124), (0, 0, -.28), .003)
+        box('accent', .035, .012, .24, (0, .232, .015), bev=.004); box('accent', .20, .014, .06, (0, .270, .115), (-.15, 0, 0), .005)
+        for q in (-1, 1): box('sombre', .012, .055, .035, (q * .055, .240, .110), bev=.003); cyl('accent', .046, .035, (q * .100, .125, .01), 'x', bev=.012, seg=28); cyl('lumiere', .026, .012, (q * .121, .125, .01), 'x', seg=24)
+        box('sombre', .010, .010, .10, (-.105, .075, -.055), (0, .25, 0), .003); boule('accent', .013, (-.092, .072, -.110))
+    if kind == 'lucas':   # heaume royal et couronne d'or
+        cyl('base', .094, .17, (0, .120, 0), 'y', r2=.078, bev=.030, seg=32); box('sombre', .150, .045, .05, (0, .135, -.070), bev=.014, seg=3); box('lumiere', .120, .011, .012, (0, .138, -.097), bev=.003); box('accent', .016, .10, .02, (0, .075, -.092), bev=.004)
+        cyl('accent', .090, .035, (0, .222, 0), 'y', r2=.094, bev=.006, seg=32)
+        for i in range(8): a = (i + .5) / 8 * math.tau; h = .075 if i % 2 else .052; pointe('accent', .021, h, (.086 * math.sin(a), .238, .086 * math.cos(a)), (math.cos(a) * .16, 0, -math.sin(a) * .16)); boule('lumiere' if i % 2 else 'metal', .0095, (.097 * math.sin(a), .243 + h, .097 * math.cos(a)))
+        for q in (-1, 1): cyl('accent', .032, .03, (q * .094, .120, 0), 'x', seg=24)
+for r, k in dict(karim=dict(W=1, A=1, F=1, L=1), sied=dict(W=1.1, A=1.05, F=1.05, L=1.06), lame=dict(W=.88, A=.88, F=.95, L=.9), pole=dict(W=.95, A=.95, F=1.05, L=.95), piston=dict(W=1.26, A=1.3, F=1.75, L=1.2), givre=dict(W=1.12, A=1.08, F=1.1, L=1.12), bobine=dict(W=.90, A=.90, F=1.0, L=.90), ressort=dict(W=.94, A=.92, F=1.12, L=.96), dylan=dict(W=.96, A=.95, F=1.02, L=.95), vatsan=dict(W=1.04, A=1.02, F=1.12, L=1.04), lucas=dict(W=1.08, A=1.04, F=1.06, L=1.05)).items(): robot(r, k); tete(r, r)
 # --- signes propres à chacun
 part('karim', 'torse'); ring('accent', .082, .013, (0, .33, -.150)); cyl('sombre', .078, .02, (0, .33, -.142), 'z', seg=28); gem('lumiere', .05, .028, (0, .33, -.152))
 for i in range(12): a = i / 12 * math.tau; box('accent', .006, .014, .008, (.067 * math.sin(a), .33 + .067 * math.cos(a), -.153), (0, 0, a), .001)
@@ -137,6 +174,41 @@ for i in range(6): ring('metal', .080, .009, (0, -.09 - i * .040, .010), 'y', se
 part('ressort', ('piedD', 'piedG')); box('accent', .13, .022, .25, (0, -.082, -.03), None, .008); part('ressort', ('brasD', 'brasG')); cyl('accent', .085, .06, (.03, .04, 0), 'x', bev=.025, seg=24)
 part('ressort', ('avantD', 'avantG'))
 for i in range(4): ring('metal', .064, .008, (0, -.07 - i * .042, 0), 'y', seg=20, s2=6)
+# Dylan : tableau à courbe sur la poitrine, équerres aux épaules, éprouvettes dans le dos, règle graduée sur l'avant-bras
+part('dylan', 'torse'); box('sombre', .20, .155, .025, (0, .335, -.140), None, .008); box('accent', .215, .012, .035, (0, .252, -.142), None, .003); box('accent', .215, .012, .035, (0, .418, -.142), None, .003)
+for i in range(15): x = -.084 + i * .012; box('lumiere', .0125, .008, .008, (x, .335 + .042 * math.sin(i * .62), -.155), (0, 0, math.atan(.042 * .62 / .012 * math.cos(i * .62))), .001)
+box('metal', .180, .003, .006, (0, .335, -.153), None, 0); box('metal', .003, .130, .006, (0, .335, -.153), None, 0)
+for i, q in enumerate((-.10, 0, .10)): cyl('glace', .030, .22, (q, .40, .235), 'y', seg=20, bev=.008); cyl('lumiere' if i != 1 else 'accent', .023, .10, (q, .345, .235), 'y', seg=18); ring('metal', .034, .006, (q, .47, .235), 'y', seg=20)
+box('metal', .26, .018, .05, (0, .30, .235), None, .005)
+part('dylan', ('brasD', 'brasG')); bm_ = bmesh.new(); V_ = [bm_.verts.new(c) for c in ((-.03, -.11, 0), (.13, -.11, 0), (-.03, -.11, .13), (-.03, .11, 0), (.13, .11, 0), (-.03, .11, .13))]
+for f_ in ((0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)): bm_.faces.new([V_[i] for i in f_])
+bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces[:]); add(bm_, 'accent', .010, 2, None, (0, .02, 0)); cyl('sombre', .024, .23, (.020, .058, 0), 'z', seg=20)
+part('dylan', ('avantD', 'avantG')); box('accent', .016, .21, .075, (.066, -.14, 0), None, .003)
+for i in range(9): box('sombre', .005, .004, .040 if i % 4 == 0 else .024, (.0755, -.055 - i * .021, -.016 if i % 4 == 0 else -.024), None, 0)
+ring('lumiere', .058, .006, (0, -.225, 0), 'y'); part('dylan', ('cuisseD', 'cuisseG')); box('lumiere', .038, .007, .008, (0, -.13, -.094), None, .001); box('lumiere', .007, .038, .008, (0, -.13, -.094), None, .001)
+# Vatsan : croix directionnelle et quatre boutons, roues aux épaules, réacteurs et aileron, roues aux chevilles
+part('vatsan', 'torse'); box('sombre', .25, .130, .03, (0, .335, -.142), None, .030, seg=4); box('metal', .062, .020, .016, (-.066, .338, -.160), None, .004); box('metal', .020, .062, .016, (-.066, .338, -.160), None, .004)
+for x, y, m in ((.066, .364, 'bleu'), (.066, .312, 'rouge'), (.040, .338, 'accent'), (.092, .338, 'lumiere')): cyl(m, .0125, .018, (x, y, -.160), 'z', seg=18, bev=.004)
+box('lumiere', .026, .008, .010, (0, .352, -.158), None, .002)
+for q in (-1, 1): cyl('metal', .060, .20, (q * .095, .33, .24), 'y', r2=.045, seg=28, bev=.010); cyl('sombre', .066, .06, (q * .095, .215, .24), 'y', r2=.050, seg=28); cyl('lumiere', .046, .012, (q * .095, .183, .24), 'y', seg=24); box('sombre', .014, .11, .04, (q * .10, .50, .22), None, .004)
+box('accent', .40, .018, .10, (0, .560, .23), (-.20, 0, 0), .006)
+for q in (-1, 1): box('accent', .012, .06, .11, (q * .20, .560, .23), None, .004)
+def roue(R, l, at):
+    cyl('sombre', R, l, at, 'x', seg=32, bev=.014); cyl('metal', R * .62, l + .010, at, 'x', seg=28); cyl('accent', R * .24, l + .022, at, 'x', seg=16)
+    for i in range(5): a = i / 5 * math.tau; box('metal', l + .018, R * .50, R * .16, (at[0], at[1] + R * .36 * math.cos(a), at[2] + R * .36 * math.sin(a)), (a, 0, 0), .002)
+part('vatsan', ('brasD', 'brasG')); roue(.088, .070, (.055, .035, 0)); part('vatsan', ('piedD', 'piedG')); roue(.056, .034, (.082, -.030, .035)); box('accent', .10, .018, .07, (0, -.012, -.115), (.35, 0, 0), .005)
+part('vatsan', ('avantD', 'avantG')); box('sombre', .085, .10, .025, (0, -.14, -.066), None, .008); box('lumiere', .062, .068, .010, (0, -.14, -.078), None, .003)
+for i in range(3): box('accent', .050, .012, .016, (.060, -.085 - i * .045, 0), (0, 0, -.5), .003)
+part('vatsan', ('jambeD', 'jambeG')); box('accent', .020, .18, .03, (.058, -.19, .0), None, .006)
+# Lucas : grand cœur sur la poitrine, épaulettes d'or, cape en plaques, cœurs aux poignets et aux genoux
+part('lucas', 'torse'); coeur('accent', .098, .020, (0, .330, -.140)); coeur('lumiere', .078, .046, (0, .332, -.146)); box('accent', .30, .022, .24, (0, .470, 0), None, .008); box('accent', .27, .018, .02, (0, .218, -.128), None, .005)
+for i in range(5):
+    q = (i - 2) * .082
+    for j in range(4): box('base' if j < 3 else 'accent', .080, .165 if j < 3 else .030, .012, (q * (1 + j * .12), .40 - j * .150 + (.065 if j == 3 else 0), .285 + j * .030 - abs(i - 2) * .010), (.18, 0, q * .5), .004)
+box('accent', .42, .030, .05, (0, .480, .270), None, .010)
+part('lucas', ('brasD', 'brasG')); box('accent', .16, .045, .21, (.045, .070, 0), (0, 0, -.28), .020, top=(.8, .85), seg=3); box('base', .15, .05, .19, (.050, .030, 0), (0, 0, -.35), .018)
+for i in range(6): cyl('accent', .010, .045, (.118, .012, -.080 + i * .032), 'y', seg=10, bev=.003)
+part('lucas', ('avantD', 'avantG')); ring('accent', .064, .010, (0, -.215, 0), 'y'); coeur('lumiere', .030, .020, (0, -.140, -.064)); part('lucas', ('jambeD', 'jambeG')); coeur('lumiere', .026, .016, (0, .002, -.082)); box('accent', .10, .016, .13, (0, -.315, .012), None, .004)
 tot = 0
 for (r, p, m), bm in G.items():
     bmesh.ops.triangulate(bm, faces=bm.faces[:]); me = bpy.data.meshes.new(f'{r}.{p}.{m}'); bm.to_mesh(me); tot += len(me.polygons); o = bpy.data.objects.new(f'{r}-{p}-{m}', me); bpy.context.collection.objects.link(o)

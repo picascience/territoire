@@ -1,4 +1,4 @@
-// Les huit robots. jp : le nom du territoire tel que la voix le dit. couleurs : base, accent, sombre, metal, lumiere (sRGB)
+// Les onze robots. jp : le nom du territoire tel que la voix le dit ; ar : voix en arabe (sinon en japonais). couleurs : base, accent, sombre, metal, lumiere (sRGB)
 export const PERSOS = {
   karim: { n: 'Karim', titre: "L'Émeraude", hp: 100, vit: 1, taille: 1, c: { base: '#0d3b2c', accent: '#d8a43a', sombre: '#15181a', metal: '#9aa3a6', lumiere: '#35f0a4' }, e: '#2fe6a0',
     tir: { n: "Éclats d'émeraude", d: 'Rafale rapide et précise.', cad: .2 },
@@ -31,6 +31,18 @@ export const PERSOS = {
   ressort: { n: 'Ressort', titre: 'Le Bondissant', hp: 102, vit: 1.07, taille: .98, c: { base: '#f0ece4', accent: '#d8437f', sombre: '#1c1519', metal: '#b4b0b2', lumiere: '#ff8fc0' }, e: '#ff7fb6',
     tir: { n: 'Billes', d: 'Des billes qui rebondissent et cognent plus fort à chaque rebond.', cad: .34 },
     a1: { n: 'Bond écrasant', cd: 7, i: 'bond', d: 'Un saut immense, et tu écrases tout en retombant.' }, a2: { n: 'Tremplin', cd: 9, i: 'tremplin', d: 'Un piège à ressort : les adversaires décollent, toi tu sautes très haut.' },
-    ter: { jp: '大反発', ro: 'Daihanpatsu', n: 'Le Grand Rebond', d: "Le sol ondule et des anneaux partent du centre.", contre: "Saute quand l'anneau arrive." } }
+    ter: { jp: '大反発', ro: 'Daihanpatsu', n: 'Le Grand Rebond', d: "Le sol ondule et des anneaux partent du centre.", contre: "Saute quand l'anneau arrive." } },
+  dylan: { n: 'Dylan', titre: 'Le Savant', hp: 100, vit: 1, taille: .99, c: { base: '#18243f', accent: '#eef3e6', sombre: '#10131c', metal: '#a9b4c2', lumiere: '#b9f73e', glace: '#8fe6c8' }, e: '#b9f73e',
+    tir: { n: 'Symboles', d: 'Des signes de maths lancés sur une courbe sinus.', cad: .27 },
+    a1: { n: 'Exponentielle', cd: 8, i: 'expo', d: "Une zone sur l'endroit visé : les dégâts doublent à chaque instant. 2, 4, 8, 16." }, a2: { n: "Nombre d'or", cd: 8, i: 'spirale', d: "Une spirale dorée part de toi et emporte tout le monde en tournant." },
+    ter: { ar: 1, jp: 'المبرهنة الأخيرة', ro: 'Al-mubarhana al-akhīra', n: 'Le Dernier Théorème', d: 'Le sol devient un repère. Des courbes se tracent, puis explosent.', contre: 'Écarte-toi de la courbe avant la fin du tracé.' } },
+  vatsan: { n: 'Vatsan', titre: 'Le Gamer', hp: 104, vit: 1.04, taille: 1, c: { base: '#1d3fd6', accent: '#ff6a1a', sombre: '#12131d', metal: '#aeb6c6', lumiere: '#38e1ff', bleu: '#38e1ff', rouge: '#ff3d6e' }, e: '#ff7a2a',
+    tir: { n: 'Pixels', d: 'Des cubes de lumière en rafale très rapide.', cad: .17 },
+    a1: { n: 'Voiture-fusée', cd: 8, i: 'voiture', d: "Une voiture à réacteur part devant toi, percute et explose." }, a2: { n: 'Construction', cd: 9, i: 'construit', d: "Un mur de blocs sort du sol et tu décolles au-dessus, tir prêt." },
+    ter: { jp: '究極アリーナ', ro: 'Kyūkyoku arīna', n: "L'Arène Ultime", d: 'Un stade géant : ballons et voitures-fusées foncent sur les adversaires.', contre: 'Sors de la piste lumineuse avant le passage.' } },
+  lucas: { n: 'Lucas', titre: 'Le Roi de Cœur', hp: 108, vit: 1, taille: 1.01, c: { base: '#8c1236', accent: '#e8b63c', sombre: '#1b1014', metal: '#d7c9b4', lumiere: '#ff5f8f' }, e: '#ff4f86',
+    tir: { n: 'Cœurs', d: 'Des cœurs qui suivent un peu leur cible.', cad: .32 },
+    a1: { n: 'Cœur brisé', cd: 8, i: 'brise', d: "Un cœur géant se forme sur l'endroit visé, puis se brise en éclats qui ralentissent." }, a2: { n: 'Battement', cd: 10, i: 'battement', d: "Deux battements autour de toi. Chaque adversaire touché te rend de la vie." },
+    ter: { ar: 1, jp: 'مملكة الرايتين', ro: 'Mamlakat ar-rāyatayn', n: 'Le Royaume aux Deux Drapeaux', d: 'Sous la couronne géante, un cœur bat : chaque battement frappe tout le royaume.', contre: "Cours sous le drapeau qui s'illumine, Algérie ou Pakistan." } }
 };
-export const ORDRE = ['karim', 'sied', 'lame', 'pole', 'piston', 'givre', 'bobine', 'ressort'];
+export const ORDRE = ['karim', 'sied', 'lame', 'pole', 'piston', 'givre', 'bobine', 'ressort', 'dylan', 'vatsan', 'lucas'];
