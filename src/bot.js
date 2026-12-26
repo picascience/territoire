@@ -17,9 +17,9 @@ import {
   mi,
   auNoir,
 } from './arene.js';
-import { presCourbe, posBallon } from './sim.js';
-const H = Math.hypot,
-  PAS = 1.5;
+import { PERSOS, ZONES } from './robots/index.js';
+import { H } from './robots/commun.js';
+const PAS = 1.5;
 let N = null;
 const libre = (x, y, z, pl) => {
   const q = { x, y: y + 0.02, z };
@@ -156,7 +156,6 @@ export const NIV = [
   { err: 0.08, rot: 5.4, reac: 0.38, tech: 0.65, esq: 0.32, dgt: 0.88, doux: 0.2, jauge: 0.9, raf: [2.2, 0.4], jet: 2 },
   { err: 0.03, rot: 10, reac: 0.15, tech: 1.1, esq: 0.8, dgt: 1, doux: 0, jauge: 1, raf: null, jet: 9 },
 ];
-const VTIR = { karim: 62, sied: 74, pole: 52, givre: 52, bobine: 92, ressort: 40, dylan: 50, vatsan: 60, lucas: 43 };
 export class Bot {
   constructor(niv = 1) {
     this.L = typeof niv === 'object' ? niv : NIV[niv] || NIV[1];
@@ -321,6 +320,7 @@ export class Bot {
   pense(S, p, dt) {
     const i = p.inp,
       L = this.L,
+      B = PERSOS[p.kind].bot,
       jeuC = S.mode === 'cache';
     if (p.mort) {
       this.ch = [];
@@ -369,7 +369,7 @@ export class Bot {
           }
       }
       this.soin = but !== b;
-      const pr = p.kind === 'piston' ? 1.8 : p.kind === 'lame' ? 7 : 9;
+      const pr = B.approche || 9;
       this.pres = !this.soin && this.vu && b && !p.pl && H(b.x - p.x, b.z - p.z) < pr && Math.abs(b.y - p.y) < 3;
       if (but && !this.pres && p.ground) this.va(p, but);
     }
@@ -381,46 +381,8 @@ export class Bot {
     let fuite = null;
     for (const z of S.zones) {
       if (z.id === p.id || !S.ennemi(S.J.get(z.id) || p, p)) continue;
-      const l = H(p.x - z.x, p.z - z.z);
-      if (
-        ['presse', 'volee', 'grille', 'blizzard', 'foudre', 'expo', 'coeur'].includes(z.y0) &&
-        l < z.r + 0.5 &&
-        R() < L.tech
-      )
-        fuite = [p.x - z.x || 0.1, p.z - z.z || 0.1];
-      if (z.y0 === 'bande') {
-        const e = z.a ? p.z - z.z : p.x - z.x;
-        if (Math.abs(e) < z.r + 0.2) fuite = z.a ? [0, Math.sign(e) || 1] : [Math.sign(e) || 1, 0];
-      }
-      if (z.y0 === 'courbe' && z.t > 0.25 && z.t < z.tel && S.dansTer(p)) {
-        const q = presCourbe(z, p.x, p.z);
-        if (q[0] < 1.9 && R() < L.tech * 0.7 + 0.1) fuite = [q[1] || 0.1, q[2] || 0.1];
-      }
-      if (z.y0 === 'ballon') {
-        const e = -(p.x - z.x) * Math.sin(z.a) + (p.z - z.z) * Math.cos(z.a),
-          [bx, bz] = posBallon(z);
-        if (
-          Math.abs(e) < z.r + 0.9 &&
-          (p.x - bx) * Math.cos(z.a) + (p.z - bz) * Math.sin(z.a) > -1 &&
-          R() < L.tech * 0.5 + 0.05
-        )
-          fuite = [-Math.sin(z.a) * (e < 0 ? -1 : 1), Math.cos(z.a) * (e < 0 ? -1 : 1)];
-      }
-      if ((z.y0 === 'cage' || z.y0 === 'royaume') && z.t < z.tel && l > z.r - 0.8 && S.dansTer(p) && R() < L.tech + 0.2)
-        fuite = [z.x - p.x, z.z - p.z];
-      if (z.y0 === 'fige' && z.t > 0.3 && z.t < z.tel && H(p.vx, p.vz) < 3.5 && R() < L.tech * 0.5) {
-        fuite = [Math.sin(S.t * 2 + p.id), Math.cos(S.t * 2 + p.id)];
-        if (p.ground) i.saut = true;
-      }
-      if (z.y0 === 'vague' && z.t > z.tel) {
-        const e = l - (z.t - z.tel) * 9;
-        if (e > 0 && e < 2.6 && L.esq > R() * 0.9) i.saut = true;
-      }
-      if (z.y0 === 'coupe' && z.bas && z.t > z.tel - 0.25 && z.t < z.tel && L.esq > R() * 0.9) i.saut = true;
-      if ((z.y0 === 'coup' || z.y0 === 'bascule') && z.t > z.tel - 0.14 && z.t < z.tel && !z['v' + p.id]) {
-        z['v' + p.id] = 1;
-        if (R() < L.esq * 0.6) i.ne++;
-      }
+      const D = ZONES[z.y0]?.danger;
+      if (D) fuite = D(z, p, { S, L, i, l: H(p.x - z.x, p.z - z.z) }) || fuite;
     }
     const n = this.ch[0];
     i.pl = !!((n?.pl && H(n.x - p.x, n.z - p.z) < 2.2 && p.y < n.y + 1.6) || (!n && p.pl && jeuC) || this.bas > 0);
@@ -431,7 +393,7 @@ export class Bot {
       const dx = c.x - p.x,
         dz = c.z - p.z,
         d = H(dx, dz) || 1,
-        a = p.kind === 'piston' ? 1 : d < 5 ? -0.5 : 0.2;
+        a = B.colle ? 1 : d < 5 ? -0.5 : 0.2;
       wx = (dx / d) * a - (dz / d) * this.cote * 0.8;
       wz = (dz / d) * a + (dx / d) * this.cote * 0.8;
       if (p.ground && R() < dt * 0.5) i.saut = true;
@@ -478,7 +440,7 @@ export class Bot {
     let yaw = i.yaw,
       pit = 0;
     if (c && this.vu) {
-      const v = VTIR[p.kind] || 44,
+      const v = B.vtir || 44,
         d = H(c.x - p.x, c.z - p.z),
         T = d / v,
         X = c.x + c.vx * T * 0.8 - p.x,
@@ -507,34 +469,12 @@ export class Bot {
     if ((this.rt -= dt) < (L.raf ? -L.raf[1] : 0)) this.rt = L.raf ? L.raf[0] * (0.7 + R() * 0.6) : 1e9;
     const dist = c ? H(c.x - p.x, c.y - p.y, c.z - p.z) : 99,
       pret = c && this.vu && this.vuT > L.reac && Math.abs(q) < 0.22 && this.rt > 0 && !this.occupe(S, p, c),
-      k = p.kind;
-    i.tir = !!(pret && dist < (k === 'piston' ? 3.4 : k === 'lame' ? 22 : 30));
-    if (pret && k === 'piston' && p.coupT > 0.42 && p.coupT < 0.5 && dist < 3.4 && R() < L.tech * 0.09) i.np++;
-    if (
-      pret &&
-      p.c1 <= 0 &&
-      R() < dt * L.tech * 2 &&
-      (k === 'ressort' ? dist > 4 && dist < 11 && p.ground : dist < 20 && dist > (k === 'piston' ? 3 : 0))
-    )
-      i.n1++;
-    if (k === 'karim' && p.t1 > 0.5 && p.t1 < 1.6 && p.c2 <= 0 && pret && R() < dt * L.tech * 3) i.n2++;
-    if (
-      pret &&
-      p.c2 <= 0 &&
-      R() < dt * L.tech * 1.5 &&
-      (k === 'sied'
-        ? dist > 6
-        : k === 'pole'
-          ? dist < 16
-          : k === 'bobine'
-            ? dist > 9 || p.hp < 40
-            : k === 'ressort'
-              ? dist < 9
-              : k === 'vatsan'
-                ? dist > 5 || p.hp < 50
-                : dist < 5.2)
-    )
-      i.n2++;
+      c2 = { pret, dist, L, dt };
+    i.tir = !!(pret && dist < (B.portee || 30));
+    B.coup?.(p, i, c2);
+    if (pret && p.c1 <= 0 && R() < dt * L.tech * 2 && (B.a1 ? B.a1(dist, p) : dist < 20 && dist > 0)) i.n1++;
+    B.enchaine?.(p, i, c2);
+    if (pret && p.c2 <= 0 && R() < dt * L.tech * 1.5 && (B.a2 ? B.a2(dist, p) : dist < 5.2)) i.n2++;
     if (p.jauge >= 100 && c && dist < 9 && (!S.ter || S.ter.id !== p.id) && R() < dt * (S.ter ? 0.25 : 1.5) * L.tech)
       i.nt++;
     if (pret && dist < 14 && p.vol > 60 && R() < dt * L.esq * 0.5) i.ne++;

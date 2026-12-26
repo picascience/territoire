@@ -1,7 +1,7 @@
 // Assemble chaque robot en un seul objet articulé, et l'anime par calcul.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PERSOS } from './persos.js';
+import { PERSOS, ACTIONS } from './robots/index.js';
 import { TIROIRS, SOLIDES } from './arene.js';
 const OS = [
     'bassin',
@@ -31,32 +31,6 @@ const OS = [
     jambeG: 'cuisseG',
     piedD: 'jambeD',
     piedG: 'jambeG',
-  };
-const EP = {
-    karim: 0.3,
-    sied: 0.33,
-    lame: 0.264,
-    pole: 0.285,
-    piston: 0.378,
-    givre: 0.336,
-    bobine: 0.27,
-    ressort: 0.282,
-    dylan: 0.288,
-    vatsan: 0.312,
-    lucas: 0.324,
-  },
-  HA = {
-    karim: 0.125,
-    sied: 0.131,
-    lame: 0.1175,
-    pole: 0.122,
-    piston: 0.141,
-    givre: 0.1325,
-    bobine: 0.11875,
-    ressort: 0.12125,
-    dylan: 0.1225,
-    vatsan: 0.1275,
-    lucas: 0.13,
   };
 const MAT = {
   base: [0.55, 0.38, 0],
@@ -168,12 +142,12 @@ const REL = (k) => ({
   bassin: [0, 0.84, 0],
   torse: [0, 0.07, 0],
   tete: [0, 0.53, 0],
-  brasD: [EP[k], 0.42, 0],
-  brasG: [-EP[k], 0.42, 0],
+  brasD: [PERSOS[k].corps.ep, 0.42, 0],
+  brasG: [-PERSOS[k].corps.ep, 0.42, 0],
   avantD: [0, -0.28, 0],
   avantG: [0, -0.28, 0],
-  cuisseD: [HA[k], -0.02, 0],
-  cuisseG: [-HA[k], -0.02, 0],
+  cuisseD: [PERSOS[k].corps.ha, -0.02, 0],
+  cuisseG: [-PERSOS[k].corps.ha, -0.02, 0],
   jambeD: [0, -0.4, 0],
   jambeG: [0, -0.4, 0],
   piedD: [0, -0.36, 0],
@@ -188,20 +162,6 @@ function poses(k) {
   }
   return A;
 }
-// territoire : bras droit puis gauche une fois déployés [épaule, coude, écart]
-const DEPLOIE = {
-  karim: [2.5, 0.3, 0.7, 2.5, 0.3, 0.7],
-  sied: [1.62, 0.05, 0.05, 0.5, 1.4, 0.5],
-  lame: [-0.45, 0.1, 1.05, -0.45, 0.1, 1.05],
-  pole: [2.95, 0.1, 0.12, 0.1, 0.1, 0.45],
-  piston: [0.95, 0.1, 0.25, 0.95, 0.1, 0.25],
-  givre: [0.6, 0.15, 1.35, 0.6, 0.15, 1.35],
-  bobine: [3.05, 0.02, 0.08, 0.5, 1.7, 0.4],
-  ressort: [2.8, 0.5, 0.5, 2.8, 0.5, 0.5],
-  dylan: [2.3, 0.12, 0.25, 0.8, 1.7, -0.2],
-  vatsan: [0.25, 0.1, 1.5, 0.25, 0.1, 1.5],
-  lucas: [1.35, 0.45, 1.05, 1.35, 0.45, 1.05],
-};
 /** ressort amorti : suit une cible avec un léger dépassement */
 const elan = (o, n, c, dt, k = 210, a = 19) => {
   const q = (o[n] ??= [c, 0]),
@@ -379,10 +339,10 @@ export class Robot {
     }
     const enc = elan(X, 'enc', Math.max(0, p.touche || 0) * 7, dt, 320, 17);
     if (fin > 0) B.bassin.position.y += Math.abs(S(u * 6)) * 0.16;
-    const cp =
-      an === 'tir' || an === 'parfait'
-        ? k * (p.kind === 'piston' || p.kind === 'lame' ? 0.55 : 0.1) * (p.main === false ? -1 : 1)
-        : 0;
+    const CO = PERSOS[p.kind].corps,
+      A = ACTIONS[an],
+      frappe = an === 'tir' || !!A?.tir,
+      cp = frappe ? k * (CO.elan || 0.1) * (p.main === false ? -1 : 1) : 0;
     B.torse.rotation.set(
       elan(
         X,
@@ -448,96 +408,29 @@ export class Robot {
       let bx = -S(q) * 0.7 * c * sg,
         bz = d * (0.14 + 0.25 * a),
         ax = 0.45 + 0.5 * c + 0.3 * a;
-      const vise = p.cf > -1.2 || p.kind !== 'lame' ? 1 : 0;
-      if (
-        (vise && s === 'D') ||
-        p.kind === 'karim' ||
-        p.kind === 'pole' ||
-        p.kind === 'piston' ||
-        p.kind === 'givre' ||
-        p.kind === 'bobine' ||
-        p.kind === 'ressort' ||
-        p.kind === 'dylan' ||
-        p.kind === 'vatsan' ||
-        p.kind === 'lucas'
-      ) {
-        const g = p.kind === 'piston' ? 0.55 : 0.8;
+      // bras en garde, puis pose du tir ou de la technique (voir corps et actions dans src/robots/)
+      if (!CO.garde || CO.garde(p, d)) {
+        const [g, h] = CO.repos || [0.8, 0.62];
         bx = bx * 0.25 + g + p.pitch * 0.7;
-        ax = p.kind === 'piston' ? 1.25 : 0.62;
+        ax = h;
         bz = d * 0.1;
       }
-      if (an === 'tir' || an === 'parfait') {
-        if (p.kind === 'piston') {
-          if (act) {
-            bx += k * 1.0;
-            ax -= k * 1.2;
-          }
-        } else if (p.kind === 'lame') {
-          bz += d * k * 0.9;
-          bx += k * 0.5;
-        } else if (act || p.kind === 'sied') {
-          bx += k * 0.22;
-          ax += k * 0.5;
+      if (frappe || A?.pose) {
+        const b = { x: bx, a: ax, z: bz };
+        if (!frappe) A.pose.corps(b, p, d);
+        else if (CO.tir) CO.tir(b, k, act, d);
+        else if (act || CO.deux) {
+          b.x += k * 0.22;
+          b.a += k * 0.5;
         }
-      } else if (
-        [
-          'attraction',
-          'volee',
-          'quadrillage',
-          'pole',
-          'grappin',
-          'blizzard',
-          'foudre',
-          'tremplin',
-          'leurre',
-          'expo',
-          'brise',
-          'voiture',
-        ].includes(an)
-      ) {
-        if (s === 'G') {
-          bx = 1.5 + p.pitch;
-          ax = 0.15;
-          bz = 0;
-        }
-      } else if (
-        [
-          'repulsion',
-          'inversion',
-          'boucliers',
-          'zenith',
-          'armure',
-          'sonar',
-          'spirale',
-          'battement',
-          'construit',
-        ].includes(an)
-      ) {
-        bx = 1.45 + p.pitch;
-        ax = 0.2;
-        bz = d * 0.28;
-      } else if (an === 'onde') {
-        bx = 2.6 - p.anT * 7;
-        ax = 0.3;
-      } else if (an === 'coupe') {
-        bx = -0.6;
-        bz = d * 0.7;
-        ax = 0.2;
-      } else if (an === 'tape') {
-        if (s === 'D') {
-          bx = 1.5 + p.pitch;
-          ax = 0.1 + p.anT;
-          bz = -0.1;
-        }
-      } else if (an === 'arcsaut') {
-        bx = 0.3;
-        ax = 2;
-        bz = d * -0.2;
+        bx = b.x;
+        ax = b.a;
+        bz = b.z;
       }
       if (te >= 0) {
-        const P0 = DEPLOIE[p.kind] || DEPLOIE.karim,
+        const P0 = CO.deploie,
           o = s === 'D' ? 0 : 3,
-          rd = p.kind === 'dylan' && s === 'D' ? 1 : 0;
+          rd = CO.trace && s === 'D' ? 1 : 0;
         bx += (1.05 - bx) * ra;
         ax += (1.95 - ax) * ra;
         bz += (-d * 0.42 - bz) * ra;
@@ -588,7 +481,7 @@ export class Robot {
         bx += (0.7 + p.pitch * 0.4 - bx) * tu * 0.8;
         ax += (1.5 - ax) * tu * 0.8;
       }
-      const vi = an === 'tir' || an === 'parfait' || an === 'coupe' || an === 'tape' ? 60 : ro ? 40 : 17,
+      const vi = frappe || A?.vif ? 60 : ro ? 40 : 17,
         m = (X['b' + s] ??= [bx, ax, bz]);
       m[0] = L(m[0], bx, vi);
       m[1] = L(m[1], ax, vi * 0.85);
@@ -596,10 +489,7 @@ export class Robot {
       ba.rotation.set(m[0], 0, m[2]);
       av2.rotation.set(m[1], 0, 0);
     }
-    if (p.kind === 'sied') {
-      B.avantG.rotation.x = 1.0;
-      B.brasG.rotation.x = 0.45 + B.brasG.rotation.x * 0.3;
-    }
+    CO.apres?.(B);
     this.g.position.set(p.x, p.y, p.z);
     this.g.rotation.y =
       p.yaw + (p.an === 'geste' && p.geste === 3 && p.anT < 1.2 ? (1 - (1 - p.anT / 1.2) ** 2) * 6.283 : 0);

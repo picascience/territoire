@@ -3,7 +3,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { availableParallelism } from 'node:os';
 import { Sim } from '../src/sim.js';
 import { Bot, graphe } from '../src/bot.js';
-import { ORDRE } from '../src/persos.js';
+import { ORDRE } from '../src/robots/index.js';
 import { SALLE } from '../src/arene.js';
 const TER = {
   karim: 'coup',

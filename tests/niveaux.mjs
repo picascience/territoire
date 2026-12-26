@@ -2,7 +2,7 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { Sim } from '../src/sim.js';
 import { Bot } from '../src/bot.js';
-import { ORDRE } from '../src/persos.js';
+import { ORDRE } from '../src/robots/index.js';
 const JOUEURS = {
     debutant: { err: 0.15, rot: 3, reac: 0.6, tech: 0.22, esq: 0.08 },
     moyen: { err: 0.08, rot: 5.5, reac: 0.38, tech: 0.55, esq: 0.3 },

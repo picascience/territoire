@@ -1,7 +1,7 @@
 // node tests/cache.mjs [parties] : cache-cache entre robots, et passage dans les trois tiroirs et sous le lit
 import { Sim, PREP } from '../src/sim.js';
 import { Bot, graphe, chemin } from '../src/bot.js';
-import { ORDRE } from '../src/persos.js';
+import { ORDRE } from '../src/robots/index.js';
 import { TIROIRS, SALLE, dansTiroir, plafondSur, HPLI } from '../src/arene.js';
 let ok = true;
 const dit = (b, t) => {

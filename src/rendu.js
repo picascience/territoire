@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { chambre, U, NTER } from './chambre.js';
-import { chargeRobots, Robot, sombre } from './robots.js';
+import { chargeRobots, Robot, sombre } from './corps.js';
 import { EC } from './ecran.js';
 import { Effets } from './effets.js';
 import { chargeDecors } from './formes.js';
-import { PERSOS } from './persos.js';
+import { PERSOS, ACTIONS } from './robots/index.js';
 import { solSous, rayon, yeux } from './arene.js';
 import { T_OUV, dir } from './sim.js';
 export const QUAL = [
@@ -219,7 +219,7 @@ export class Rendu {
         c.lointain.position.set(T.x, 0, T.z);
         if (!this.env[T.kind]) {
           const s = new THREE.Scene(),
-            ds = { dylan: '#3d5560', vatsan: '#4a4f96', lucas: '#f0bccb' }[T.kind];
+            ds = PERSOS[T.kind].ter.sol;
           s.add(c.lointain);
           if (ds) {
             const m = new THREE.Mesh(
@@ -239,21 +239,7 @@ export class Rendu {
       U.te.value = Math.min(1, Math.max(0, T.t - 1.2));
       const on = u > 0.45;
       this.s.environment = this.v.environment = on ? this.env[T.kind] : this.env[''];
-      this.amp.intensity = on
-        ? {
-            karim: 70,
-            sied: 60,
-            lame: 260,
-            pole: 60,
-            piston: 90,
-            givre: 95,
-            bobine: 80,
-            ressort: 190,
-            dylan: 130,
-            vatsan: 140,
-            lucas: 118,
-          }[T.kind]
-        : 210;
+      this.amp.intensity = on ? PERSOS[T.kind].ter.lampe : 210;
       this.ferme = 1;
     } else if (this.ferme > 0) {
       this.ferme -= dt * 1.7;
@@ -331,37 +317,11 @@ export class Rendu {
               p.vz * 0.5,
               { k: 1, r: 0.02, vie: 0.2, c: new THREE.Color(PERSOS[p.kind].e).toArray().map((q) => q * 2) },
             );
-        if (p.renv > 0) {
-          const [dx, dy, dz] = dir(p.yaw, p.pitch);
-          this.fx.add.met(p.x + dx * 0.9, p.y + 1.2 + dy * 0.9, p.z + dz * 0.9, 0, 0, 0, {
-            k: 3,
-            r: 0.9 + Math.random() * 0.2,
-            vie: 0.07,
-            c: [1.2, 0.6, 2.4],
-            a: 0.5,
-          });
-        }
+        PERSOS[p.kind].aura?.(this.fx, p);
       }
       for (const p of l) {
         if (p.mort) continue;
-        if (p.arm > 0) {
-          const e = PERSOS.givre.e;
-          if (Math.random() < 0.7) {
-            const a = Math.random() * 6.28;
-            this.fx.add.met(
-              p.x + Math.cos(a) * 0.7,
-              p.y + Math.random() * 1.7,
-              p.z + Math.sin(a) * 0.7,
-              p.vx,
-              0.5,
-              p.vz,
-              { k: 4, r: 0.08, vie: 0.25, c: [1, 2, 2.4] },
-            );
-          }
-          if (p !== me)
-            this.fx.add.met(p.x, p.y + 0.9, p.z, 0, 0, 0, { k: 3, r: 1.15, vie: 0.06, c: [0.5, 1.3, 1.6], a: 0.5 });
-          else this.fx.flash(p.x, p.y + 1, p.z, 3, e, 0.5, 0.05);
-        }
+        PERSOS[p.kind].armure?.(this.fx, p, p === me);
         if (p.gel > 0 && p !== me && Math.random() < 0.3)
           this.fx.fumee(p.x, p.y + 0.4, p.z, 1, [0.75, 0.9, 1], 0.5, 0.5, 0.6, 0.3);
       }
@@ -463,7 +423,9 @@ export class Rendu {
         B = b.B,
         k = Math.max(0, 1 - me.anT / 0.24),
         an = me.anT < 0.55 ? me.an : '',
-        K2 = me.kind,
+        CO = PERSOS[me.kind].corps,
+        TA = ACTIONS[an],
+        frappe = an === 'tir' || !!TA?.tir,
         sw = Math.sin(ph) * 0.03 * c,
         sx = Math.cos(ph * 0.5) * 0.012 * c;
       b.g.scale.setScalar(1);
@@ -499,109 +461,31 @@ export class Rendu {
         ['G', -1],
       ]) {
         const act = d > 0 ? me.main !== false : me.main === false;
-        let x = 0.82,
-          z = d * -0.1,
-          a = 0.86,
-          y = d * 0.16;
-        if (K2 === 'piston') {
-          x = 0.62;
-          a = 1.2;
-        }
-        if (K2 === 'sied') {
-          if (d < 0) {
-            x = 0.35;
-            a = 1.35;
-            z = 0.25;
-          }
-        }
-        if (K2 === 'lame') {
-          x = d > 0 ? 0.78 : 0.5;
-          a = 1.0;
-        }
+        // épaule, coude, écart, pivot du bras ; chaque robot les règle dans corps.vue et corps.vueTir
+        const b2 = { x: 0.82, z: d * -0.1, a: 0.86, y: d * 0.16 };
+        CO.vue?.(b2, d);
         if (me.an === 'geste' && me.anT < 1.6) {
           const e = Math.min(1, me.anT * 6, (1.6 - me.anT) * 5);
           if (d > 0 || me.geste % 2) {
-            x += 0.75 * e;
-            z += Math.sin(this.t * 12) * 0.25 * e;
+            b2.x += 0.75 * e;
+            b2.z += Math.sin(this.t * 12) * 0.25 * e;
           }
         }
-        if (an === 'tir' || an === 'parfait') {
-          if (K2 === 'piston') {
-            if (act) {
-              const e = Math.sin(Math.min(1, me.anT / 0.2) * Math.PI);
-              x += e * 0.95;
-              a -= e * 1.05;
-              y += d * e * 0.28;
-            }
-          } else if (K2 === 'lame') {
-            const e = Math.sin(Math.min(1, me.anT / 0.26) * Math.PI);
-            x += e * 0.6;
-            z += d * (e * 1.1 - 0.3 * e);
-            y += d * e * 0.7;
-          } else if (act || K2 === 'sied') {
-            x += k * 0.12;
-            a += k * 0.22;
+        if (frappe) {
+          if (CO.vueTir) CO.vueTir(b2, me, act, d);
+          else if (act || CO.deux) {
+            b2.x += k * 0.12;
+            b2.a += k * 0.22;
           }
-        } else if (
-          [
-            'attraction',
-            'volee',
-            'quadrillage',
-            'pole',
-            'grappin',
-            'blizzard',
-            'foudre',
-            'tremplin',
-            'leurre',
-            'expo',
-            'brise',
-            'voiture',
-          ].includes(an)
-        ) {
-          if (d < 0) {
-            const e = Math.min(1, me.anT * 9) * Math.min(1, (0.55 - me.anT) * 6);
-            x += (1.25 - x) * e;
-            a += (0.25 - a) * e;
-          }
-        } else if (
-          [
-            'repulsion',
-            'inversion',
-            'boucliers',
-            'zenith',
-            'armure',
-            'sonar',
-            'spirale',
-            'battement',
-            'construit',
-          ].includes(an)
-        ) {
-          const e = Math.min(1, me.anT * 10) * Math.min(1, (0.55 - me.anT) * 5);
-          x += (1.3 - x) * e;
-          a += (0.35 - a) * e;
-          y += d * e * 0.25;
-        } else if (an === 'onde') {
-          x = 2.0 - Math.min(1, me.anT * 5) * 1.5;
-          a = 0.7;
-        } else if (an === 'tape' || an === 'arcsaut') {
-          const e = Math.sin(Math.min(1, me.anT / 0.3) * Math.PI);
-          if (d > 0) {
-            x += e * 0.7;
-            a -= e * 0.8;
-          }
-        } else if (an === 'coupe') {
-          x = 0.9;
-          y = d * -0.5;
-          a = 0.4;
-        }
+        } else TA?.pose?.vue(b2, me, d);
         if (me.jet) {
-          x -= 0.1;
-          z += d * 0.1;
+          b2.x -= 0.1;
+          b2.z += d * 0.1;
         }
-        const kv = 1 - Math.exp(-(an === 'tir' || an === 'parfait' ? 60 : 24) * dt),
+        const kv = 1 - Math.exp(-(frappe ? 60 : 24) * dt),
           ro = B['bras' + s].rotation;
-        ro.set(L(ro.x, x, kv), L(ro.y, y, kv), L(ro.z, z, kv));
-        B['avant' + s].rotation.set(L(B['avant' + s].rotation.x, a, kv), 0, 0);
+        ro.set(L(ro.x, b2.x, kv), L(ro.y, b2.y, kv), L(ro.z, b2.z, kv));
+        B['avant' + s].rotation.set(L(B['avant' + s].rotation.x, b2.a, kv), 0, 0);
       }
       const q = new THREE.Vector3()
         .copy(U.amp.value)

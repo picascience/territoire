@@ -1,8 +1,8 @@
 import '@fontsource-variable/saira/wdth.css';
 import * as THREE from 'three';
-import { Sim, videEntree, PREP, dir, COURBES } from './sim.js';
+import { Sim, videEntree, PREP, dir } from './sim.js';
 import { Bot, graphe } from './bot.js';
-import { PERSOS, ORDRE } from './persos.js';
+import { PERSOS, ORDRE, ACTIONS, ZONES, EVENEMENTS, COUPS, MORT } from './robots/index.js';
 import { Rendu, QUAL } from './rendu.js';
 import { Sons } from './sons.js';
 import { Room, cleanCode, cleanNom, PROTO } from './net.js';
@@ -26,7 +26,7 @@ try {
 } catch {}
 M = {
   nom: '',
-  perso: 'karim',
+  perso: ORDRE[0],
   q: -1,
   vol: 80,
   sens: 100,
@@ -44,7 +44,7 @@ const garde = () => {
     localStorage.territoire = JSON.stringify(M);
   } catch {}
 };
-if (!PERSOS[M.perso]) M.perso = 'karim';
+if (!PERSOS[M.perso]) M.perso = ORDRE[0];
 const auto = () => (TACT ? ((navigator.deviceMemory || 4) <= 3 ? 0 : 1) : 2),
   qual = Q.has('q') ? +Q.get('q') : M.q < 0 ? auto() : M.q;
 const ecran = () => majEcran(M.orient, TACT);
@@ -697,7 +697,7 @@ function parti(L) {
   envoieSalon();
 }
 let nid = 2;
-const K5 = (n) => (PERSOS[n] && Object.hasOwn(PERSOS, n) ? n : 'karim'),
+const K5 = (n) => (PERSOS[n] && Object.hasOwn(PERSOS, n) ? n : ORDRE[0]),
   num = (v) => (Number.isFinite(v) ? v : 0),
   rol = (r) => (r === 'cache' || r === 'cherche' ? r : 'hasard'),
   TOUCHES = ['n1', 'n2', 'ne', 'nt', 'np', 'ng'];
@@ -1037,7 +1037,8 @@ document.addEventListener('pointerlockchange', () => {
 const appuieTir = () => {
   E.tir = true;
   const p = S?.J.get(moi);
-  if (p?.kind === 'piston' && p.coupT > 0.38 && p.coupT < 0.56) E.np++;
+  const ry = p && PERSOS[p.kind].tir.rythme;
+  if (ry && p.coupT > ry.debut && p.coupT < ry.fin) E.np++;
 };
 addEventListener('mousedown', (e) => {
   if (TACT || etat !== 'jeu' || pauseOn || finT) return;
@@ -1258,39 +1259,6 @@ const R1 = (a, b) => a + Math.random() * (b - a),
         : p.id === S.gagnant;
 // ------------------------------------------------------------------ réactions : image, son, affichage
 const nomDe = (i) => S.J.get(i)?.nom || '?';
-const VERBE = {
-  eclat: 'aux éclats',
-  carreau: 'au carreau',
-  entaille: "d'une entaille",
-  rivet: 'aux rivets',
-  poing: 'au poing',
-  parfait: 'par une Frappe parfaite',
-  zenith: 'avec Zénith',
-  puits: "dans l'Attraction",
-  repulsion: 'par Répulsion',
-  volee: 'sous une Volée',
-  grille: 'par Quadrillage',
-  coupe: "d'une Coupe nette",
-  poles: 'entre deux pôles',
-  grappin: 'au grappin',
-  onde: "par l'Onde de choc",
-  choc: 'au choc des territoires',
-  glacon: 'aux glaçons',
-  arc: "d'un arc électrique",
-  bille: 'à la bille',
-  blizzard: 'dans le Blizzard',
-  foudre: 'par la Foudre',
-  armure: "par l'Armure de glace",
-  bond: "d'un Bond écrasant",
-  tremplin: 'au Tremplin',
-  symbole: 'avec les maths',
-  pixel: 'aux pixels',
-  voiture: 'en Voiture-fusée',
-  coeur: "d'un cœur",
-  expo: "par l'Exponentielle",
-  spirale: "avec le Nombre d'or",
-  battement: "d'un Battement",
-};
 function fil(t, m) {
   const p = el('p', m ? 'm' : '', t);
   $('fil').append(p);
@@ -1357,7 +1325,7 @@ function ouvreTer(X, f, k, e) {
     [0.55, 15],
   ])
     X.tm.push({ t, f: () => X.onde(f.x, y, f.z, r, e, 0.8, 3) });
-  const O = { dylan: ['signe', '#d6ff7a'], vatsan: ['cube', '#38e1ff'], lucas: ['coeur', '#ffffff'] }[k] || ['tole', e];
+  const O = PERSOS[k].ter.debris || ['tole', e];
   X.tm.push({
     t: 0.32,
     f: () =>
@@ -1368,7 +1336,7 @@ function ouvreTer(X, f, k, e) {
           vie: 1 + Math.random(),
           g: 6,
           c: O[0] === 'cube' && i % 2 ? '#ff7a2a' : O[1],
-          ...(O[0] === 'coeur' ? { wx: 0, wz: 0 } : {}),
+          ...O[2],
         }),
       }),
   });
@@ -1395,6 +1363,7 @@ function reagit(f) {
     X.gerbe(f.q.x, f.q.y + 0.1, f.q.z, 5, [0.9, 0.8, 0.5], 3);
     return;
   }
+  const c = { S, X, A, vue: R, me, P, e, m, vibre };
   if (f.t === 'act') {
     const [dx, dy, dz] = dir(P.yaw, P.pitch),
       vx = P.x + dx * 0.9,
@@ -1403,9 +1372,9 @@ function reagit(f) {
     if (f.a === 'tir') {
       A.tir(k, m ? null : P, m);
       if (m) {
-        R.recul = Math.min(1.4, R.recul + (k === 'sied' ? 0.9 : k === 'lame' || k === 'piston' ? 0.5 : 0.38));
+        R.recul = Math.min(1.4, R.recul + (PERSOS[k].tir.recul || 0.38));
         vibre(8);
-      } else if (k !== 'piston') X.lueur(vx, vy, vz, 0.3, e, 0.07, 3);
+      } else if (!PERSOS[k].tir.contact) X.lueur(vx, vy, vz, 0.3, e, 0.07, 3);
       X.flash(vx, vy, vz, 2.4, e, 0.9, 0.07);
       return;
     }
@@ -1414,174 +1383,14 @@ function reagit(f) {
       R.secoue(f.a === 'esquive' ? 0.1 : 0.35);
       vibre(18);
     }
-    if (f.a === 'parfait' && m) R.ab = 1;
-    if (f.a === 'attraction' && f.q) X.dome(f.q.x, f.q.y + 0.6, f.q.z, 5.2, e, 0.6);
-    if (f.a === 'spirale') {
-      const y = solSous(P.x, P.z, P.y + 0.3)[0];
-      X.spirale(P.x, y, P.z, 8, '#ffc24a', 0.95, { i: 3 });
-      X.spirale(P.x, y + 0.9, P.z, 6, '#b9f73e', 0.7, { i: 2 });
-      X.onde(P.x, y, P.z, 7, '#ffc24a', 0.55);
-      X.flash(P.x, P.y + 1.2, P.z, 8, '#ffc24a', 3, 0.35);
-      for (let i = 0; i < 70 * R.q.dens; i++) {
-        const u = i / (70 * R.q.dens),
-          a = u * 15,
-          r = 0.5 * Math.exp(0.17 * a);
-        X.add.met(
-          P.x + Math.cos(a) * r * 0.55,
-          y + 0.3 + u * 1.2,
-          P.z + Math.sin(a) * r * 0.55,
-          -Math.sin(a) * 13 + Math.cos(a) * 6,
-          1.5,
-          Math.cos(a) * 13 + Math.sin(a) * 6,
-          { k: 1, r: 0.05, vie: 0.35 + u * 0.35, c: i % 3 ? [2.8, 1.8, 0.4] : [1.2, 2.4, 0.4], f: 1.5 },
-        );
-      }
-      X.lance(() => 'signe' + ((Math.random() * 8) | 0), P.x, P.y + 1, P.z, 8, 9, {
-        haut: 4,
-        etale: 1.6,
-        p: { s: 0.13, vie: 0.8, c: '#ffd98a' },
-      });
-    }
-    if (f.a === 'construit') {
-      const q = S.murs.at(-1);
-      if (q) {
-        X.onde(q.cx, q.y0, q.cz, 3.4, '#38e1ff', 0.45);
-        X.lance('cube', q.cx, q.y0 + 0.3, q.cz, 16, 4, {
-          etale: 1.8,
-          haut: 9,
-          p: () => ({ s: 0.06 + Math.random() * 0.1, vie: 0.7, c: Math.random() < 0.5 ? '#38e1ff' : '#ff7a2a' }),
-        });
-      }
-      X.colonne(P.x, P.y, P.z, 0.8, 5, '#38e1ff', 0.5);
-      X.onde(P.x, P.y, P.z, 2.6, '#ff7a2a', 0.4);
-      if (m) R.pli = 0.5;
-    }
-    if (f.a === 'voiture') {
-      X.lueur(vx, vy, vz, 1.2, '#ff7a2a', 0.2, 3);
-      X.anneau(vx, vy, vz, 2, '#38e1ff', 0.3, 2.4);
-      if (m) R.recul = 1.3;
-    }
-    if (f.a === 'zenith' || f.a === 'armure') X.dome(P.x, P.y + 0.9, P.z, f.a === 'armure' ? 1.9 : 3.4, e, 0.5);
-    if (f.a === 'repulsion' || f.a === 'onde') {
-      const y = solSous(P.x, P.z, P.y + 0.3)[0];
-      X.onde(P.x, y, P.z, f.r * 1.25, e, 0.6, 3);
-      if (f.a === 'repulsion') X.dome(P.x, P.y + 0.9, P.z, f.r, e, 0.42);
-      else X.lance('tole', P.x, y + 0.2, P.z, 10, 7, { p: { s: 0.11, c: '#b9a68a' } });
-      X.anneau(P.x, P.y + 0.9, P.z, f.r, e, 0.4, 2);
-      X.flash(P.x, P.y + 1.2, P.z, 8, e, 3, 0.3);
-      for (let i = 0; i < 40 * R.q.dens; i++) {
-        const a = Math.random() * 6.283;
-        X.add.met(
-          P.x + Math.cos(a),
-          y + 0.15 + Math.random() * (f.a === 'onde' ? 0.3 : 1.6),
-          P.z + Math.sin(a),
-          Math.cos(a) * 24,
-          f.a === 'onde' ? 2 : 0,
-          Math.sin(a) * 24,
-          { k: 1, r: 0.035, vie: 0.35, c: new THREE.Color(e).toArray().map((q) => q * 2.6), f: 4 },
-        );
-      }
-      X.fumee(P.x, y + 0.2, P.z, 10, [0.6, 0.58, 0.52], 1, 6, 0.8, 0.3);
-      if (f.a === 'onde')
-        for (let i = 0; i < 6; i++) {
-          const a = i * 1.047 + Math.random();
-          X.marque(P.x + Math.cos(a) * 1.4, y, P.z + Math.sin(a) * 1.4, 0, 1, 0, 1.1, 1, a, R.t);
-        }
-    }
-    if (f.a === 'arcsaut') {
-      const c = [3, 2.7, 1];
-      X.eclair([f.de.x, f.de.y + 0.9, f.de.z], [P.x, P.y + 0.9, P.z], c, 0.06, 0.25);
-      X.lueur(f.de.x, f.de.y + 0.9, f.de.z, 1.3, e, 0.2);
-      X.gerbe(P.x, P.y + 0.9, P.z, 16, [1, 0.9, 0.4], 8);
-      if (m) {
-        R.ab = 0.8;
-        R.yl = undefined;
-      }
-    }
-    if (f.a === 'armure') {
-      X.anneau(P.x, P.y + 0.9, P.z, 1.6, e, 0.3, 2.4);
-      X.gerbe(P.x, P.y + 1, P.z, 18, [0.6, 0.95, 1], 5);
-      X.fumee(P.x, P.y + 0.4, P.z, 6, [0.8, 0.93, 1], 0.9, 2, 0.8, 0.3);
-    }
-    if (f.a === 'bond') {
-      X.anneau(P.x, P.y + 0.2, P.z, 1.8, e, 0.3, 2);
-      X.fumee(P.x, P.y + 0.1, P.z, 6, [0.6, 0.58, 0.52], 0.7, 3);
-      if (m) R.pli = 0.5;
-    }
+    ACTIONS[f.a]?.image?.(f, { ...c, dx, dy, dz, vx, vy, vz });
     if (f.a === 'sonar') {
       for (let i = 1; i <= 3; i++) X.anneau(P.x, P.y + 0.9, P.z, (f.r * i) / 3, '#ffd9a0', 0.3 + i * 0.18, 1.4);
     }
-    if (f.a === 'zenith') {
-      X.flash(vx, vy, vz, 8, '#35f0a4', 2, 0.35);
-      X.anneau(vx, vy, vz, 3, '#d8a43a', 0.3);
-      if (m) {
-        R.ab = 1;
-        R.secoue(0.7);
-      }
-    }
-    if (f.a === 'attraction') X.lueur(vx, vy, vz, 0.7, e, 0.2);
-    if (f.a === 'coupe') {
-      for (let i = 0; i < 24 * R.q.dens; i++)
-        X.add.met(
-          P.x + Math.random() - 0.5,
-          P.y + 0.4 + Math.random(),
-          P.z + Math.random() - 0.5,
-          dx * 45,
-          dy * 45,
-          dz * 45,
-          { k: 1, r: 0.03, vie: 0.24, c: [3, 0.4, 0.5], f: 3 },
-        );
-      if (m) R.ab = 0.5;
-    }
-    if (f.a === 'boucliers') {
-      const q = S.murs.at(-1);
-      if (q) {
-        X.fumee(q.cx, q.y0, q.cz, 10, [0.6, 0.58, 0.5], 0.8, 2.5);
-      }
-    }
-  } else if (f.t === 'impact') {
+  } else if (EVENEMENTS[f.t]) EVENEMENTS[f.t](f, c);
+  else if (f.t === 'impact') {
     X.impact(f, R.t);
     A.impact(f);
-  } else if (f.t === 'bat') {
-    const y = solSous(P.x, P.z, P.y + 0.3)[0];
-    A.coeur(m ? 0.9 : 0.8, m ? null : P);
-    X.onde(P.x, y, P.z, 6, '#ff4f86', 0.5, 3);
-    X.dome(P.x, P.y + 0.9, P.z, 5.2, '#ff4f86', 0.4);
-    X.flash(P.x, P.y + 1.2, P.z, 7, '#ff4f86', 2.6, 0.3);
-    X.lance('coeur', P.x, P.y + 1, P.z, 14, 9, {
-      haut: 3,
-      p: () => ({ s: 0.09 + Math.random() * 0.12, vie: 0.7, g: 3, wx: 0, wz: 0 }),
-    });
-    if (m) {
-      R.secoue(0.25);
-      vibre([30, 60, 25]);
-    }
-  } else if (f.t === 'soin') {
-    for (let i = 0; i < 6; i++)
-      X.deb.met(
-        'coeur',
-        f.x + (Math.random() - 0.5),
-        f.y + 0.4 + Math.random(),
-        f.z + (Math.random() - 0.5),
-        0,
-        2.4,
-        0,
-        { s: 0.11, vie: 0.9, g: -1, wx: 0, wz: 0, c: '#ffd0dc' },
-      );
-  } else if (f.t === 'boum') {
-    A.corps(1.1, f, 130, 22, 0.6);
-    A.joue('metalL', 0.9, f, 0.6);
-    A.joue('porte', 0.7, f, 0.8);
-    A.souffle(1, f, 3800, 90, 0.7, 0.5, 'lowpass');
-    X.flash(f.x, f.y + 0.3, f.z, 10, '#ff9a3a', 5, 0.35);
-    X.dome(f.x, f.y, f.z, 3.6, '#ff7a2a', 0.45);
-    X.onde(f.x, solSous(f.x, f.z, f.y + 0.3)[0], f.z, 5, '#ff7a2a', 0.5);
-    X.gerbe(f.x, f.y, f.z, 44, [1, 0.55, 0.15], 15);
-    X.fumee(f.x, f.y, f.z, 14, [0.16, 0.15, 0.17], 1.7, 4, 1.3, 0.55);
-    X.lance('tole', f.x, f.y + 0.2, f.z, 14, 9, {
-      p: () => ({ s: 0.1 + Math.random() * 0.16, c: Math.random() < 0.5 ? '#4a6bff' : '#ff8a3a' }),
-    });
-    if (me) R.secoue(Math.max(0, 0.7 - H(f.x - me.x, f.z - me.z) * 0.06));
   } else if (f.t === 'saut') {
     if (m) A.pas(P.sur, P, true);
   } else if (f.t === 'atterrit') {
@@ -1612,21 +1421,7 @@ function reagit(f) {
         $('dirs').append(i);
       }
     }
-    if (f.src === 'parfait') {
-      X.flash(f.x, f.y, f.z, 8, '#ffd24a', 4, 0.25);
-      X.anneau(f.x, f.y, f.z, 2.6, '#ffd24a', 0.3, 3);
-      for (let i = 0; i < 26 * R.q.dens; i++) {
-        const a = Math.random() * 6.28,
-          b = Math.random() * 6.28;
-        X[i % 3 ? 'add' : 'nor'].met(f.x, f.y, f.z, Math.cos(a) * 16, Math.sin(b) * 12, Math.sin(a) * 16, {
-          k: 1,
-          r: 0.07,
-          vie: 0.35,
-          c: i % 3 ? [4, 2.2, 0.3] : [0.01, 0.01, 0.01],
-          f: 3,
-        });
-      }
-    }
+    COUPS[f.src]?.image?.(f, c);
     if (f.src === 'choc') R.secoue(1);
   } else if (f.t === 'mort') {
     A.mort(f);
@@ -1640,7 +1435,7 @@ function reagit(f) {
     X.lance('tole', f.x, f.y + 0.9, f.z, 12, 7, {
       p: () => ({ s: 0.07 + Math.random() * 0.13, vie: 1.2, c: PERSOS[k].c.base }),
     });
-    const v = VERBE[f.src] || (f.src?.[0] === 'T' ? 'dans son territoire' : '');
+    const v = MORT[f.src] || (f.src?.[0] === 'T' ? 'dans son territoire' : '');
     fil(
       f.de === f.id || !S.J.has(f.de) ? nomDe(f.id) + ' est en pièces' : `${nomDe(f.de)} démonte ${nomDe(f.id)} ${v}`,
       m || f.de === moi,
@@ -1673,54 +1468,10 @@ function reagit(f) {
   } else if (f.t === 'zonehit') {
     X.zoneHit(f.z, S, R.t);
     A.zone(f.z);
-    if (['presse', 'grille'].includes(f.z.y0) && me) R.secoue(Math.max(0, 0.5 - H(f.z.x - me.x, f.z.z - me.z) * 0.05));
+    if (ZONES[f.z.y0]?.secoue && me) R.secoue(Math.max(0, 0.5 - H(f.z.x - me.x, f.z.z - me.z) * 0.05));
   } else if (f.t === 'zone') {
-    if (f.z.y0 === 'coupe' && me)
-      alerte(
-        S.ennemi(S.J.get(f.z.id) || me, me) ? (f.z.bas ? 'Coupe basse : saute !' : 'Coupe haute : reste au sol !') : '',
-        0.9,
-      );
-    if (f.z.y0 === 'bascule' && S.ennemi(S.J.get(f.z.id) || me, me)) alerte('Bascule : esquive !', 0.8);
-    if (f.z.ter && S.ennemi(S.J.get(f.z.id) || me, me)) {
-      const a = {
-        courbe: COURBES[f.z.f]?.[0] + '. Écarte-toi !',
-        ballon: 'Sors de la piste !',
-        royaume: f.z.c ? 'Sous le drapeau du Pakistan !' : "Sous le drapeau de l'Algérie !",
-        fige: 'Bouge !',
-        cage: 'Cours dans le cercle clair !',
-        vague: 'Saute par-dessus !',
-      }[f.z.y0];
-      if (a) alerte(a, f.z.y0 === 'royaume' ? 1.6 : 0.9);
-    }
-  } else if (f.t === 'arcs') {
-    X.eclair(f.a, f.b, [3, 2.7, 1], 0.035, 0.16);
-    A.grain(0.5, { x: f.b[0], y: f.b[1], z: f.b[2] }, 'cran', 0.16, 4600);
-  } else if (f.t === 'rebond') {
-    A.joue('mou', 0.22, f, R1(1.3, 2));
-    X.lueur(f.x, f.y, f.z, 0.3, '#ff7fb6', 0.1, 2);
-  } else if (f.t === 'tremp') {
-    A.corps(0.7, f, 160, 640, 0.3, 'triangle', 0.3);
-    A.joue('porte', 0.7, f, 1.6);
-    X.anneau(f.x, f.y + 0.3, f.z, 2.2, '#ff7fb6', 0.3, 2.4);
-    X.gerbe(f.x, f.y + 0.4, f.z, 16, [1, 0.5, 0.7], 9, { ny: 1 });
-  } else if (f.t === 'brisarm') {
-    A.joue('verreL', 1, m ? null : f, 0.8);
-    A.joue('verre', 0.8, f, 0.7);
-    A.grain(0.8, f, 'crepite', 0.4, 4800, { g: 12 });
-    X.anneau(f.x, f.y + 0.9, f.z, 3.8, '#9ff2ff', 0.35, 2.6);
-    X.flash(f.x, f.y + 1, f.z, 7, '#9ff2ff', 3, 0.25);
-    X.gerbe(f.x, f.y + 0.9, f.z, 40, [0.6, 0.95, 1], 13);
-    if (m) R.secoue(0.4);
-  } else if (f.t === 'ecrase') {
-    A.corps(1.1, f, 120, 24, 0.6);
-    A.joue('planche', 0.9, f, 0.6);
-    A.joue('porte', 0.8, f, 0.7);
-    A.grain(0.8, f, 'brun', 0.5, 260, { g: 12 });
-    X.anneau(f.x, f.y + 0.2, f.z, 4.4, '#ff7fb6', 0.4, 2.4);
-    X.fumee(f.x, f.y + 0.2, f.z, 12, [0.6, 0.58, 0.52], 1.1, 5);
-    X.gerbe(f.x, f.y + 0.2, f.z, 24, [1, 0.5, 0.7], 10, { ny: 0.4 });
-    R.secoue(m ? 0.6 : 0.2);
-    if (m) R.pli = 0.7;
+    const a = ZONES[f.z.y0]?.alerte?.(f.z, S.ennemi(S.J.get(f.z.id) || me, me), me);
+    if (a) alerte(...a);
   } else if (f.t === 'bip') {
     A.bip(f, f.s);
     if (f.s && me?.eq) nombre(f.x, f.y, f.z, '◉', 'ping');
@@ -1779,30 +1530,6 @@ function reagit(f) {
     A.souffle(0.4, b, 500, 3000, 0.4, 2);
     X.gerbe(b.x, b.y + 0.8, b.z, 14, [0.3, 1, 0.5], 5);
     if (m) vibre(20);
-  } else if (f.t === 'colle') {
-    A.joue('metalL', 0.6, f, 1.4);
-    X.gerbe(f.x, f.y, f.z, 8, f.c ? [1, 0.2, 0.2] : [0.2, 0.4, 1], 5);
-    if (f.id === moi) return;
-  } else if (f.t === 'joint') {
-    const [a, b] = [f.a, f.b],
-      n = 24;
-    for (let i = 0; i < n; i++) {
-      const u = i / n,
-        x = a[0] + (b[0] - a[0]) * u,
-        y = a[1] + (b[1] - a[1]) * u,
-        z = a[2] + (b[2] - a[2]) * u;
-      X.lueur(x, y, z, 0.3, u < 0.5 ? '#2a6bff' : '#ff3b3b', 0.3);
-      X.gerbe(x, y, z, 1, [0.8, 0.4, 1], 4);
-    }
-    const c = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2 };
-    X.flash(c.x, c.y, c.z, 8, '#b47bff', 3, 0.3);
-    A.corps(1, c, 90, 420, 0.18, 'sawtooth', 0.8);
-    A.joue('metalL', 1, c, 0.6);
-    A.corps(0.9, c, 160, 26, 0.5);
-  } else if (f.t === 'renvoi') {
-    A.joue('plaqueP', 0.8, P, 1.8);
-    A.corps(0.4, P, 500, 1600, 0.08, 'square', 0.5);
-    X.lueur(P.x, P.y + 1.3, P.z, 1.2, '#b47bff', 0.15);
   } else if (f.t === 'fin') {
     finT = 0.01;
     $('noir').hidden = true;
@@ -1859,11 +1586,12 @@ function affiche(dt) {
   $('b3').firstChild.style.height = p.jauge + '%';
   $('viseur').classList.toggle('sur', !!visee && visee.w < 0.06);
   $('viseur').style.setProperty('--o', (R.recul * 9 + H(p.vx, p.vz) * 0.5).toFixed(1) + 'px');
-  const ry = p.kind === 'piston' && p.coupT < 0.6;
+  const { rythme: r3, cad } = PERSOS[p.kind].tir,
+    ry = !!r3 && p.coupT < r3.montre;
   $('rythme').classList.toggle('on', ry);
   if (ry) {
-    $('ry').setAttribute('r', 20 + Math.max(0, 0.46 - p.coupT) * 60);
-    $('rythme').classList.toggle('bon', p.coupT > 0.38 && p.coupT < 0.56);
+    $('ry').setAttribute('r', 20 + Math.max(0, cad - p.coupT) * 60);
+    $('rythme').classList.toggle('bon', p.coupT > r3.debut && p.coupT < r3.fin);
   }
   tq = Math.max(0, tq - dt * 4);
   $('touche').style.opacity = Math.min(1, tq);
@@ -1880,15 +1608,8 @@ function affiche(dt) {
       'alerte',
       p.mort
         ? ''
-        : p.kind === 'karim' && p.t1 < 1.8 && p.c2 <= 0
-          ? TACT
-            ? 'Répulsion maintenant : Zénith !'
-            : 'E maintenant : Zénith !'
-          : pl && !S.ter
-            ? TACT
-              ? 'Ton territoire est prêt'
-              : 'R : étends ton territoire'
-            : '',
+        : PERSOS[p.kind].conseil?.(p, TACT) ||
+            (pl && !S.ter ? (TACT ? 'Ton territoire est prêt' : 'R : étends ton territoire') : ''),
     );
   $('mortm').hidden = !p.mort || !!finT;
   if (p.mort) {
@@ -2228,7 +1949,7 @@ function montreTer() {
   const p = vit.J.get('v');
   if (!p || $('menu').hidden || vit.ter) return;
   A.reveille().then?.(() => A.territoire(p.kind));
-  const m = p.kind === 'lucas' ? [p.x + 2.2, p.z + 5.4, p.x - 4.4, p.z + 4.4, 0, 0] : null;
+  const m = PERSOS[p.kind].ter.apercu?.(p) || null;
   vit.ter = { kind: p.kind, x: p.x, y: p.y, z: p.z, r: 13.5, t: 0, m };
   p.an = 'ter';
   p.anT = 0;
