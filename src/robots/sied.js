@@ -1,4 +1,4 @@
-// Sied, Le Stratège
+// Syed, Le Stratège
 import * as THREE from 'three';
 import { POSES, R, auSol, mur, sortir, cercle } from './commun.js';
 /** flèches qui tombent du ciel ; point : où tombe la suivante */
@@ -16,7 +16,7 @@ function fleches(X, z, n, point) {
   }
 }
 export default {
-  n: 'Sied',
+  n: 'Syed',
   titre: 'Le Stratège',
   hp: 105,
   vit: 0.98,

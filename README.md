@@ -19,7 +19,7 @@ Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est 
 | Robot | Tir | Technique 1 | Technique 2 | Extension du territoire |
 | --- | --- | --- | --- | --- |
 | Karim, l'Émeraude | Éclats d'émeraude | Attraction | Répulsion (juste après l'Attraction : Zénith) | Minuit d'Émeraude |
-| Sied, le Stratège | Carreaux | Volée | Ligne de boucliers | La Dernière Ligne |
+| Syed, le Stratège | Carreaux | Volée | Ligne de boucliers | La Dernière Ligne |
 | Lame, la Découpe | Entaille | Quadrillage | Coupe nette | L'Atelier des Mille Coupes |
 | Pôle, l'Aimant | Rivets | Deux pôles | Inversion | Le Grand Aimant |
 | Piston, le Cogneur | Coups de piston (Frappe parfaite au bon rythme) | Poing-grappin | Onde de choc | La Grande Presse |
@@ -74,4 +74,4 @@ La chambre et les robots sont modélisés et éclairés dans Blender par `outils
 
 ## Crédits
 
-Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Voix arabes, turque et voix de Houssam : synthèse avec Chatterbox Multilingual (MIT). Symboles en relief : Noto Sans Math (OFL). Police : Saira (OFL). Le domaine de Sied s'inspire de son jeu Battle Lines.
+Three.js et PeerJS (MIT). Bruitages de base : Kenney (CC0). Voix japonaises : synthèse avec Qwen3-TTS (Apache 2.0). Voix arabes, turque et voix de Houssam : synthèse avec Chatterbox Multilingual (MIT). Symboles en relief : Noto Sans Math (OFL). Police : Saira (OFL). Le domaine de Syed s'inspire de son jeu Battle Lines.
