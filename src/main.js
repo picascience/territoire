@@ -391,8 +391,8 @@ $('baide').onclick = () => {
   const d = el('dl', 'cmd');
   for (const [a, b] of TACT
     ? [
-        ['Pouce gauche', 'se déplacer'],
-        ['Pouce droit', 'viser'],
+        ['Joystick en bas à gauche', 'se déplacer'],
+        ['Reste de l’écran', 'glisser pour viser'],
         ['Bouton viseur', 'tirer ; tu peux glisser dessus pour viser en même temps'],
         ['Flèche haut', 'sauter ; maintenir pour voler, tant que la barre bleue tient'],
         ['Double flèche', 'esquiver'],
@@ -1092,8 +1092,6 @@ for (const i in ICO) $(i).innerHTML = `<svg viewBox="0 0 100 100">${ICO[i]}</svg
 $('b3').append(el('i', 'j'), el('em', '', 'Territoire'));
 const D = new Map(),
   st = $('stick');
-let stX = 0,
-  stY = 0;
 const doigt = (n, d, m, u) => {
   n.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && !Q.has('tact')) return;
@@ -1119,36 +1117,27 @@ const doigt = (n, d, m, u) => {
   n.addEventListener('pointerup', f);
   n.addEventListener('pointercancel', f);
 };
+// joystick fixe : son centre ne bouge jamais, seul le rond du milieu suit le pouce
 const st1 = (x, y) => {
-  let dx = x - stX,
-    dy = y - stY;
-  const l = H(dx, dy),
-    m = 56;
-  if (l > m) {
-    stX += dx * (1 - m / l);
-    stY += dy * (1 - m / l);
-    dx *= m / l;
-    dy *= m / l;
-  }
-  st.style.left = stX + 'px';
-  st.style.top = stY + 'px';
-  st.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
-  const k = l < 7 ? 0 : 1;
-  E.tx = (dx / m) * k;
-  E.tz = (dy / m) * k;
+  const m = 56,
+    dx = x - st.offsetLeft - st.offsetWidth / 2,
+    dy = y - st.offsetTop - st.offsetHeight / 2,
+    l = H(dx, dy),
+    r = l > m ? m / l : 1,
+    k = l < 7 ? 0 : r / m;
+  st.classList.add('on');
+  st.firstChild.style.transform = `translate(${dx * r}px,${dy * r}px)`;
+  E.tx = dx * k;
+  E.tz = dy * k;
 };
 doigt(
   $('zg'),
-  (x, y) => {
-    stX = x;
-    stY = y;
-    st1(x, y);
-  },
+  st1,
   (dx, dy, x, y) => st1(x, y),
   () => {
     E.tx = E.tz = 0;
+    st.classList.remove('on');
     st.firstChild.style.transform = '';
-    st.style.left = st.style.top = '';
   },
 );
 const vt = (x, y) => {

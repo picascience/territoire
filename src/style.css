@@ -646,34 +646,43 @@ td i {
   opacity: 0.75;
 }
 #tact {
+  --jx: 112px;
+  --jy: 116px;
   position: absolute;
   inset: 0;
 }
 #zg,
 #zd {
   position: absolute;
-  top: 0;
-  bottom: 0;
   pointer-events: auto;
   touch-action: none;
 }
-#zg {
-  left: 0;
-  width: 42%;
-}
+/* viser : tout l'écran, sous le joystick et les boutons */
 #zd {
-  right: 0;
-  width: 58%;
+  inset: 0;
+}
+/* joystick fixe : la zone du pouce déborde un peu du rond dessiné */
+#zg,
+#stick {
+  left: calc(var(--jx) + var(--sg));
+  top: calc(100% - var(--jy) - var(--sb));
+  border-radius: 50%;
+}
+#zg {
+  width: 184px;
+  height: 184px;
+  margin: -92px;
 }
 #stick {
   position: absolute;
-  width: 120px;
-  height: 120px;
-  margin: -60px;
-  border-radius: 50%;
-  border: 2px solid #ffffff40;
-  left: calc(110px + var(--sg));
-  top: calc(100% - 150px - var(--sb));
+  width: 128px;
+  height: 128px;
+  margin: -64px;
+  border: 2px solid #ffffff55;
+  background: #0a15144d;
+}
+#stick.on {
+  border-color: var(--e);
 }
 #stick i {
   position: absolute;
@@ -934,9 +943,9 @@ body.cc:not(.chercheur) #viseur i {
   top: calc(12px + var(--sh));
   opacity: 0.8;
 }
-body.portrait.tact #stick {
-  left: calc(82px + var(--sg));
-  top: calc(100% - 158px - var(--sb));
+body.portrait #tact {
+  --jx: 86px;
+  --jy: 136px;
 }
 body.portrait #bs {
   right: calc(12px + var(--sd));
@@ -976,12 +985,6 @@ body.portrait #b3 {
   right: calc(124px + var(--sd));
   bottom: calc(200px + var(--sb));
   translate: -30px 0;
-}
-body.portrait #zg {
-  width: 46%;
-}
-body.portrait #zd {
-  width: 54%;
 }
 body.portrait #alerte {
   top: 57%;
