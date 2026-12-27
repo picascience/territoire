@@ -6,6 +6,8 @@ import { chambre, U, NTER } from './chambre.js';
 import { chargeRobots, Robot, sombre } from './corps.js';
 import { EC } from './ecran.js';
 import { Effets } from './effets.js';
+import { Machine } from './machines.js';
+import { Objets } from './objets.js';
 import { chargeDecors } from './formes.js';
 import { PERSOS, ACTIONS } from './robots/index.js';
 import { solSous, rayon, yeux } from './arene.js';
@@ -53,6 +55,7 @@ export class Rendu {
     this.s.add(c.G, c.lointain);
     this.fx = new Effets(this.s, this.q);
     this.fx.cam = this.cam;
+    this.ob = new Objets(this.fx, this.s);
     const p = (this.pm = new THREE.PMREMGenerator(this.r));
     const tmp = new THREE.Scene();
     tmp.add(c.G);
@@ -107,14 +110,15 @@ export class Rendu {
       this.bl.setSize((w * d) | 0, (h * d) | 0);
     }
   }
-  robot(id, kind) {
+  robot(id, kind, fin = '') {
     let r = this.rob.get(id);
-    if (r && r.kind !== kind) {
+    if (r && (r.kind !== kind || (r.fin || '') !== fin)) {
       this.s.remove(r.g);
       r = null;
     }
     if (!r) {
-      r = new Robot(kind);
+      r = PERSOS[kind].foe ? new Machine(kind) : new Robot(kind, false, fin);
+      if (PERSOS[kind].foe) r.fin = fin;
       this.rob.set(id, r);
       this.s.add(r.g);
     }
@@ -127,10 +131,10 @@ export class Rendu {
         this.rob.delete(i);
       }
   }
-  bras(kind) {
-    if (this.br?.kind === kind) return;
+  bras(kind, fin = '') {
+    if (this.br?.kind === kind && this.br.fin === fin) return;
     if (this.br) this.v.remove(this.br.g);
-    this.br = new Robot(kind, true);
+    this.br = new Robot(kind, true, fin);
     this.br.g.rotation.order = 'YXZ';
     this.v.add(this.br.g);
   }
@@ -270,10 +274,13 @@ export class Rendu {
     const om = U.omb.value;
     for (const v of om) v.w = 0;
     if (S) {
-      this.oublie(new Set(S.J.keys()));
       const l = [...S.J.values()];
+      if (S.ombre) l.push(S.ombre); // fantôme de la course
+      this.oublie(new Set(l.map((p) => p.id)));
+      // les ombres vont aux plus proches
+      if (l.length > 6 && me) l.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
       for (const p of l) {
-        const r = this.robot(p.id, p.kind);
+        const r = this.robot(p.id, p.kind, p.fin);
         if (p.mort && !r.casse && p.hp <= 0) r.brise(p.vx, p.vy, p.vz);
         if (!p.mort && r.casse) r.repare();
         if (p.nait > 0) p.nait -= dt;
@@ -286,7 +293,8 @@ export class Rendu {
           const e = 1 - p.nait / 0.45;
           r.g.scale.multiply(new THREE.Vector3(0.35 + 0.65 * e, 0.05 + e * (1.95 - e), 0.35 + 0.65 * e));
         }
-        if (!p.mort && n < 6 && !om.full) om[n++].set(p.x, p.y, p.z, PERSOS[p.kind].taille);
+        if (!p.mort && n < 6 && !om.full)
+          om[n++].set(p.x, p.y, p.z, PERSOS[p.kind].taille * (PERSOS[p.kind].foe ? 1 : p.ech || 1));
         if (p.jet && !p.mort) {
           const c = Math.cos(p.yaw),
             s = Math.sin(p.yaw);
@@ -325,6 +333,7 @@ export class Rendu {
         if (p.gel > 0 && p !== me && Math.random() < 0.3)
           this.fx.fumee(p.x, p.y + 0.4, p.z, 1, [0.75, 0.9, 1], 0.5, 0.5, 0.6, 0.3);
       }
+      this.ob.image(S, moi, dt, this.t);
       if (S.etat) {
         this.fx.tirs(S, dt, this.t);
         this.fx.zones(S, dt, this.t);
@@ -418,7 +427,7 @@ export class Rendu {
         cam.fov = L(cam.fov, fv, 1 - Math.exp(-12 * dt));
         cam.updateProjectionMatrix();
       }
-      this.bras(me.kind);
+      this.bras(me.kind, me.fin);
       const b = this.br,
         B = b.B,
         k = Math.max(0, 1 - me.anT / 0.24),

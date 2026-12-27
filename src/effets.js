@@ -199,6 +199,7 @@ export class Effets {
     for (let i = 0; i < this.nd; i++) this.dec.setMatrixAt(i, z0);
     // murs que posent certains robots, piles
     this.murs = robots.filter((r) => r.murs).map((r) => [r.murs, im(...r.murs.forme(o), r.murs.max)]);
+    this.rob = robots;
     this.pil = im(fusion([G.c(0.26, 0.74, 16), G.c(0.1, 0.12, 12).translate(0, 0.43, 0)]), M('#e9e4d4', 0.4, 0.4), 6);
     this.pilb = im(
       fusion([G.c(0.268, 0.14, 16).translate(0, 0.12, 0), G.c(0.268, 0.14, 16).translate(0, -0.12, 0)]),
@@ -393,6 +394,7 @@ export class Effets {
       const tr = val(T.trainee, b);
       if (tr && dt > 0) this.rub.suit(b, X, Y, Z, tr[0], tr[1]);
       if (b.roul) o.rotateZ(b.roul);
+      if (b.g > 1) o.scale.setScalar(b.g);
       T.tourne?.(o, b, t);
       o.updateMatrix();
       o.scale.setScalar(1);

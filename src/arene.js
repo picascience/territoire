@@ -6,9 +6,9 @@ export const K = 8,
   MARCHE = 0.5,
   HPLI = 0.78,
   RPLI = 0.36; // HPLI, RPLI : robot replié (mode compact)
-// hauteur des yeux et du milieu du corps, debout ou replié
-export const yeux = (p) => (p.pl ? 0.56 : 1.5),
-  mi = (p) => (p.pl ? 0.4 : 0.9);
+// hauteur des yeux et du milieu du corps, debout ou replié ; p.ech : taille du robot
+export const yeux = (p) => (p.pl ? 0.56 : 1.5) * (p.ech || 1),
+  mi = (p) => (p.pl ? 0.4 : 0.9) * (p.ech || 1);
 export const SALLE = { x: 1.475 * K, z: 1.8 * K, h: 2.5 * K };
 export const AMPOULE = data.ampoule.map((v) => v * K);
 // Tiroirs du bureau : x façade, xf fond, z milieu de l'encoche, w demi-largeur, bas et haut de l'encoche, plancher
@@ -210,8 +210,8 @@ export function rayon(x, y, z, dx, dy, dz, murs = null) {
   return r;
 }
 export const voit = (a, b, h = 1.4) => {
-  const ya = a.y + (a.pl ? 0.55 : h),
-    yb = b.y + (b.pl ? 0.45 : h);
+  const ya = a.y + (a.pl ? 0.55 : h) * Math.min(1, a.ech || 1),
+    yb = b.y + (b.pl ? 0.45 : h) * Math.min(1, b.ech || 1);
   return !rayon(a.x, ya, a.z, b.x - a.x, yb - ya, b.z - a.z);
 };
 /** direction de départ : la vue la plus dégagée, de préférence vers le milieu de la chambre */

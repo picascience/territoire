@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PERSOS, ACTIONS } from './robots/index.js';
 import { TIROIRS, SOLIDES } from './arene.js';
+import { FINITIONS } from './finitions.js';
 const OS = [
     'bassin',
     'torse',
@@ -99,8 +100,9 @@ export const matRobot = (() => {
   };
 })();
 const cache = {};
-function geo(kind, os) {
-  const cle = kind + os.length;
+function geo(kind, os, fin = '') {
+  const F = FINITIONS[fin] || {},
+    cle = kind + os.length + fin;
   if (cache[cle]) return cache[cle];
   const pos = [],
     nor = [],
@@ -109,7 +111,7 @@ function geo(kind, os) {
     si = [],
     sw = [],
     C = new THREE.Color(),
-    c = PERSOS[kind].c,
+    c = { ...PERSOS[kind].c, ...F.c },
     pm = poses(kind);
   for (const p of os)
     for (const [m, g] of P[kind][p] || []) {
@@ -117,7 +119,7 @@ function geo(kind, os) {
         a = q.attributes.position,
         n = q.attributes.normal;
       C.set(c[m] || '#888');
-      const M = MAT[m] || MAT.base,
+      const M = F.m?.[m] || MAT[m] || MAT.base,
         o = pm[p];
       for (let i = 0; i < a.count; i++) {
         pos.push(a.getX(i) + o[0], a.getY(i) + o[1], a.getZ(i) + o[2]);
@@ -171,9 +173,11 @@ const elan = (o, n, c, dt, k = 210, a = 19) => {
   return q[0];
 };
 export class Robot {
-  constructor(kind, bras = false) {
+  constructor(kind, bras = false, fin = '') {
     // bras = seulement les deux bras, pour la vue à la première personne
     this.kind = kind;
+    this.fin = fin;
+    this.ech = 1;
     const os = bras ? ['brasD', 'avantD', 'brasG', 'avantG'] : OS,
       R = REL(kind);
     this.B = {};
@@ -194,7 +198,7 @@ export class Robot {
         this.B[n].position.set(...p);
       }
     this.g.updateMatrixWorld(true);
-    this.m = new THREE.SkinnedMesh(geo(kind, os), matRobot());
+    this.m = new THREE.SkinnedMesh(geo(kind, os, fin), matRobot());
     this.m.frustumCulled = false;
     this.sk = new THREE.Skeleton(list);
     this.g.add(this.m);
@@ -215,7 +219,7 @@ export class Robot {
   brise(vx, vy, vz) {
     this.casse = OS.map((n) => {
       const b = this.B[n],
-        p = b.getWorldPosition(new THREE.Vector3()).sub(this.g.position),
+        p = b.getWorldPosition(new THREE.Vector3()).sub(this.g.position).divideScalar(this.ech),
         q = b.getWorldQuaternion(new THREE.Quaternion());
       return {
         b,
@@ -232,7 +236,7 @@ export class Robot {
       };
     });
     this.g.rotation.set(0, 0, 0);
-    this.g.scale.setScalar(1);
+    this.g.scale.setScalar(this.ech);
     for (const c of this.casse) this.g.attach(c.b);
   }
   repare() {
@@ -253,12 +257,13 @@ export class Robot {
       S = Math.sin,
       C = Math.cos;
     this.t += dt;
+    if (!this.casse) this.ech = p.ech || 1;
     if (this.casse) {
       const q = new THREE.Quaternion();
       for (const c of this.casse) {
         c.v.y -= 16 * dt;
         c.p.addScaledVector(c.v, dt);
-        const f = sol - this.g.position.y + 0.1;
+        const f = (sol - this.g.position.y) / this.ech + 0.1;
         if (c.p.y < f) {
           c.p.y = f;
           c.v.y *= -0.35;
@@ -282,7 +287,7 @@ export class Robot {
       L = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * dt));
     this.cour = L(this.cour, p.ground ? Math.min(1, v / 6) : 0, 12);
     this.air = L(this.air, p.ground ? 0 : 1, 10);
-    this.ph += v * dt * (p.pl ? 3 : 2.05);
+    this.ph += (v * dt * (p.pl ? 3 : 2.05)) / this.ech;
     this.rep = L(this.rep, p.pl ? 1 : 0, 14);
     if (p.ground && this.vyA < -3) this.ec = Math.min(1, -this.vyA * 0.07);
     this.vyA = p.ground ? 0 : p.vy;
@@ -493,6 +498,6 @@ export class Robot {
     this.g.position.set(p.x, p.y, p.z);
     this.g.rotation.y =
       p.yaw + (p.an === 'geste' && p.geste === 3 && p.anT < 1.2 ? (1 - (1 - p.anT / 1.2) ** 2) * 6.283 : 0);
-    this.g.scale.setScalar(PERSOS[this.kind].taille * (1 - 0.3 * q0));
+    this.g.scale.setScalar(PERSOS[this.kind].taille * this.ech * (1 - 0.3 * q0));
   }
 }

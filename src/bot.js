@@ -357,7 +357,11 @@ export class Bot {
       this.ey = (R() - 0.5) * 1.4 * L.err;
       if (R() < 0.35) this.cote *= -1;
       let but = b;
-      if (p.hp < p.max * 0.5) {
+      // la Zone et les caisses comptent autant que l'adversaire
+      if (S.col && R() < 0.75 && H(S.col.x - p.x, S.col.z - p.z) > 1.8) but = S.col;
+      else if (!p.foe && !this.humain)
+        for (const c of S.caisses) if (H(c.x - p.x, c.y - p.y, c.z - p.z) < 9 && R() < 0.5) but = c;
+      if (p.hp < p.max * 0.5 && !p.foe) {
         let d0 = 99;
         for (const q of S.piles)
           if (q.t <= 0) {
@@ -413,8 +417,8 @@ export class Bot {
         if (dehors) {
           wx = n.T.x - 1.1 - p.x;
         } else if (ny > p.y - 0.1 && d > 0.3 && !n.T) {
-          wx *= 0.1;
-          wz *= 0.1;
+          wx *= this.droit ?? 0.1;
+          wz *= this.droit ?? 0.1;
         }
       } else if (!p.ground && p.y < ny + 0.5 && d > 0.5 && !p.pl) i.saut = p.vol > 0;
       if (d < 0.55 && Math.abs(n.y - p.y) < 0.7) {
@@ -479,5 +483,169 @@ export class Bot {
       i.nt++;
     if (pret && dist < 14 && p.vol > 60 && R() < dt * L.esq * 0.5) i.ne++;
     if (!this.vu && p.ground && R() < dt * 0.02) i.ng++;
+  }
+}
+/** cerveau des machines de l'Assaut : celles qui marchent suivent les chemins des robots, celles qui volent tournent autour de leur cible */
+export class Machin extends Bot {
+  constructor(L) {
+    super(L);
+    this.angle = Math.random() * 6.283;
+    this.h = Math.random();
+  }
+  occupe(S, p, q) {
+    // celles qui mordent ou sautent n'attendent pas leur tour
+    return PERSOS[p.kind].bot.colle || PERSOS[p.kind].bot.sur ? false : super.occupe(S, p, q);
+  }
+  pense(S, p, dt) {
+    const B = PERSOS[p.kind].bot;
+    if (p.mort || S.etat === 'fin') {
+      p.inp.mx = p.inp.mz = p.inp.my = 0;
+      p.inp.tir = p.inp.saut = false;
+      return;
+    }
+    if (PERSOS[p.kind].vole) return this.plane(S, p, dt, B);
+    if (B.fuit) return this.file(S, p, dt);
+    super.pense(S, p, dt);
+    // une technique sûre part dès qu'elle peut
+    const c = this.cib;
+    if (
+      B.sur &&
+      c &&
+      this.vu &&
+      p.c1 <= 0 &&
+      !(p.stun > 0) &&
+      B.a1(H(c.x - p.x, c.y - p.y, c.z - p.z)) &&
+      this.vuT > this.L.reac * 0.6 &&
+      Math.random() < dt * 5
+    )
+      p.inp.n1++;
+    if (B.pose && this.vu && c && H(c.x - p.x, c.z - p.z) < 16) p.inp.mx = p.inp.mz = 0;
+    if (p.meche > 0) {
+      p.inp.mx *= 0.5;
+      p.inp.mz *= 0.5;
+    }
+  }
+  vise(p, c, dt, v) {
+    const d = H(c.x - p.x, c.z - p.z),
+      T = d / v,
+      yaw = Math.atan2(-(c.x + c.vx * T * 0.7 - p.x), -(c.z + c.vz * T * 0.7 - p.z)) + this.ex,
+      pit = Math.atan2(c.y + mi(c) - p.y - yeux(p), d) + this.ey,
+      i = p.inp,
+      m = this.L.rot * dt;
+    let q = yaw - i.yaw;
+    q = Math.atan2(Math.sin(q), Math.cos(q));
+    i.yaw += Math.max(-m, Math.min(m, q));
+    i.pitch += Math.max(-m, Math.min(m, pit - i.pitch));
+    return Math.abs(q);
+  }
+  /** direction voulue dans la chambre, changée en touches */
+  pousseVers(i, x, z) {
+    const l = H(x, z),
+      k = l > 1 ? 1 / l : 1,
+      c = Math.cos(i.yaw),
+      s = Math.sin(i.yaw);
+    i.mx = (x * c - z * s) * k;
+    i.mz = (x * s + z * c) * k;
+  }
+  plane(S, p, dt, B) {
+    const i = p.inp,
+      L = this.L,
+      R = Math.random;
+    this.t -= dt;
+    if (this.t <= 0) {
+      this.t = 0.35 + R() * 0.25;
+      let b = null,
+        bs = 1e9;
+      for (const q of S.vivants())
+        if (S.ennemi(p, q)) {
+          const d = H(q.x - p.x, q.y - p.y, q.z - p.z) * (q === this.cib ? 0.8 : 1);
+          if (d < bs) {
+            bs = d;
+            b = q;
+          }
+        }
+      this.cib = b;
+      this.vu = b && voit(p, b);
+      this.ex = (R() - 0.5) * 2 * L.err;
+      this.ey = (R() - 0.5) * 1.4 * L.err;
+      if (R() < 0.15) this.cote *= -1;
+      if (b && !this.vu) this.va(p, b);
+      else this.ch = [];
+    }
+    const c = this.cib;
+    i.tir = false;
+    if (!c) return this.pousseVers(i, 0, 0);
+    this.angle += dt * 0.5 * this.cote;
+    const n = this.ch[0];
+    let x, y, z;
+    if (n) {
+      x = n.x;
+      y = n.y + 1.4;
+      z = n.z;
+      if (H(x - p.x, z - p.z) < 1 && Math.abs(y - p.y) < 1.6) this.ch.shift();
+    } else {
+      const g = B.garde * (0.75 + this.h * 0.5);
+      x = c.x + Math.cos(this.angle) * g;
+      z = c.z + Math.sin(this.angle) * g;
+      y = c.y + B.haut * (0.7 + this.h * 0.8);
+    }
+    // elles s'écartent les unes des autres
+    let ax = 0,
+      az = 0;
+    for (const q of S.J.values())
+      if (q !== p && q.foe && PERSOS[q.kind].vole) {
+        const d = H(q.x - p.x, q.y - p.y, q.z - p.z);
+        if (d < 1.8) {
+          ax += (p.x - q.x) / (d + 0.1);
+          az += (p.z - q.z) / (d + 0.1);
+        }
+      }
+    const q = this.vise(p, c, dt, B.vtir || 20);
+    this.pousseVers(i, (x - p.x) * 0.5 + ax, (z - p.z) * 0.5 + az);
+    i.my = Math.max(-1, Math.min(1, (y - p.y) * 0.8));
+    this.vuT = this.vu ? this.vuT + dt : 0;
+    const d = H(c.x - p.x, c.y - p.y, c.z - p.z);
+    i.tir = !!(this.vu && this.vuT > L.reac && q < 0.2 && d < B.portee && !this.occupe(S, p, c));
+  }
+  /** la puce dorée court d'un coin à l'autre, le plus loin possible */
+  file(S, p, dt) {
+    const i = p.inp;
+    this.t -= dt;
+    if (!this.ch.length && this.t <= 0) {
+      this.t = 0.4;
+      const g = graphe(),
+        J = S.vivants().filter((q) => S.ennemi(p, q));
+      let b = null,
+        bs = -1e9;
+      for (let k = 0; k < 24; k++) {
+        const n = g[(Math.random() * g.length) | 0];
+        if (!n.v.length || n.pl || n.T || Math.abs(n.y - p.y) > 5) continue;
+        const s =
+          Math.min(14, ...J.map((q) => H(q.x - n.x, q.z - n.z))) - H(n.x - p.x, n.z - p.z) * 0.3 + Math.random() * 4;
+        if (s > bs) {
+          bs = s;
+          b = n;
+        }
+      }
+      if (b) this.va(p, b);
+    }
+    const n = this.ch[0];
+    i.tir = i.saut = i.pl = false;
+    if (!n) return this.pousseVers(i, 0, 0);
+    const dx = n.x - p.x,
+      dz = n.z - p.z;
+    i.yaw = Math.atan2(-dx, -dz);
+    this.pousseVers(i, dx * 3, dz * 3);
+    if (n.y > p.y + 0.45) i.saut = p.ground ? !p.sautOk : true;
+    this.bloc += dt;
+    if (H(dx, dz) < 0.55 && Math.abs(n.y - p.y) < 0.8) {
+      this.ch.shift();
+      this.bloc = 0;
+    }
+    if (this.bloc > 1.6) {
+      this.bloc = 0;
+      this.ch = [];
+      p.vol = 100;
+    }
   }
 }

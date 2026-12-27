@@ -23,6 +23,16 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 | `src/robots/commun.js` | ce que plusieurs robots partagent : poses, ondes, murs, réflexes de fuite, cercles au sol |
 | `src/sim.js` | moteur du jeu sans image ; l'hôte fait autorité. Tourne aussi dans Node |
 | `src/bot.js` | robots adverses : chemins, visée, quatre niveaux |
+| `src/assaut.js` | mode Assaut : manches, thèmes, géants, cartes, vies, butin |
+| `src/ennemis.js`, `src/machines.js` | les machines de l'Assaut : fiches, attaques, réflexes ; leurs formes |
+| `src/cartes.js` | cartes et fusions, atelier, caisses, règles folles ; `calcule` donne les stats `p.st` d'un robot |
+| `src/modes.js` | liste des modes, la Zone, la Mue, caisses, mouches alliées |
+| `src/course.js` | circuits d'anneaux, médailles, fantôme, robot coureur pour les tests |
+| `src/progres.js` | sauvegarde du joueur : boulons, maîtrise, missions, trophées, défi du jour, records |
+| `src/finitions.js` | couleurs à gagner pour les robots |
+| `src/objets.js` | images des modes : butin, caisses, cercle, anneaux, barres de vie |
+| `src/hud.js` | affichage des modes pendant la partie, choix des cartes, annonces |
+| `src/ecrans.js`, `src/ui.js` | panneaux du menu (modes, atelier, défis, bilan) ; petits outils de page |
 | `src/arene.js` | géométrie de la chambre : murs, sol, tiroirs, cachettes |
 | `src/corps.js` | assemble et anime le corps des robots |
 | `src/rendu.js` | scène, caméra, vue à la première personne, finition de l'image |
@@ -30,13 +40,13 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 | `src/effets.js` | particules, tirs, marques, zones, décors lointains |
 | `src/formes.js` | objets modélisés partagés, drapeaux, débris, traînées, grandes formes de lumière |
 | `src/sons.js` | bruitages et voix |
-| `src/icones.js` | pictogrammes communs |
+| `src/icones.js`, `src/pictos.js` | pictogrammes communs ; ceux des modes et des cartes |
 | `src/net.js` | salon en ligne |
 | `src/ecran.js` | taille et sens de l'écran |
 | `src/main.js` | menu, réglages, commandes, affichage, boucle du jeu |
 | `src/style.css`, `index.html` | apparence et structure de la page |
 | `src/data/chambre.json` | mesures de la chambre, sorties de Blender |
-| `tests/` | `verif` (rapide), `equilibre`, `niveaux`, `cache`, `reseau`, `froid` (premier lancement) |
+| `tests/` | `verif` (rapide), `equilibre`, `niveaux`, `assaut`, `course`, `progres`, `cache`, `reseau`, `froid` (premier lancement) |
 | `outils/assets.mjs` | range modèles, voix, bruitages et chambre dans `public/a` |
 | `outils/robots.py`, `decors.py`, `chambre.py` | modèles Blender : robots, objets des territoires, chambre et sa lumière |
 | `outils/robot-glb.mjs`, `empreinte.mjs` | remplace un seul robot dans `robots.glb` ; dit si la chambre a changé |
@@ -70,6 +80,15 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 - Hasard de la partie dans `ter.pas` : `S.rnd`, pas `Math.random`.
 - Un petit programme graphique par territoire. Ne jamais réunir tous les territoires dans un seul : le menu mettrait 19 s à s'ouvrir.
 
+## Modes et progression
+
+- `MODES` (`modes.js`) liste les modes du menu. `solo: 1` : jamais en ligne.
+- Une carte : une entrée dans `CARTES`, son icône dans `pictos.js`. `st(s, n)` change les stats, `de` : les deux cartes d'une fusion.
+- Une machine : une entrée dans `ENNEMIS` (`foe: 1`), jamais dans `ORDRE`, qui ne garde que les robots à choisir.
+- Tout changement de partie passe par `S.dit(…)` pour arriver chez les amis. Changer le format des messages : monter `PROTO` dans `net.js`.
+- Boulons gagnés en jouant seulement : ni achat, ni tirage payant.
+- La sauvegarde est dans le navigateur, clé `territoire-p`.
+
 ## Commandes
 
 | Commande | Durée | Rôle |
@@ -82,6 +101,10 @@ En ligne : https://picascience.github.io/territoire/. Textes, noms et commentair
 | `node tests/equilibre.mjs 8 2` | 7 s | les 78 duels |
 | `node tests/niveaux.mjs 16` | 9 s | difficulté des quatre niveaux |
 | `node tests/cache.mjs 24` | 11 s | cache-cache |
+| `node tests/assaut.mjs` | 23 s | manche atteinte à l'Assaut, par niveau ; `--niv=0-3`, `--atelier` |
+| `node tests/course.mjs` | 2 s | un robot termine chaque circuit |
+| `node tests/progres.mjs` | 1 s | boulons, missions, trophées, sauvegarde |
+| `node tests/reseau.mjs assaut` | 35 s | l'Assaut à deux ; serveur de dev lancé |
 | `node tests/reseau.mjs` | 38 s | partie en ligne ; serveur de dev lancé |
 | `node tests/reseau.mjs cache` | 19 s | la même chose en cache-cache |
 | `node outils/assets.mjs <travail> voix=<nom>` | 0,2 s | une seule voix (toutes : `voix`, 1 s) |

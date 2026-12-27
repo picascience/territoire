@@ -2,22 +2,21 @@ import '@fontsource-variable/saira/wdth.css';
 import * as THREE from 'three';
 import { Sim, videEntree, PREP, dir } from './sim.js';
 import { Bot, graphe } from './bot.js';
+import { ENNEMIS, explosion, boum } from './ennemis.js';
+import { MODES } from './modes.js';
+import { choisir } from './assaut.js';
+import { REGLES, CARTES, calcule } from './cartes.js';
+import { CIRCUITS, MEDAILLES, prepareCourse, place as placeCourse, pasCourse, fantome } from './course.js';
+import * as G from './progres.js';
+import { Affichage } from './hud.js';
+import { Ecrans } from './ecrans.js';
 import { PERSOS, ORDRE, ACTIONS, ZONES, EVENEMENTS, COUPS, MORT } from './robots/index.js';
 import { Rendu, QUAL } from './rendu.js';
 import { Sons } from './sons.js';
 import { Room, cleanCode, cleanNom, PROTO } from './net.js';
 import { solSous, voit, K, yeux, mi, dansTiroir } from './arene.js';
 import { EC, majEcran, doigtEn, bloque } from './ecran.js';
-import { icone } from './icones.js';
-const $ = (i) => document.getElementById(i),
-  H = Math.hypot,
-  clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
-  el = (t, c, x) => {
-    const e = document.createElement(t);
-    if (c) e.className = c;
-    if (x !== undefined) e.textContent = x;
-    return e;
-  };
+import { $, el, boite, bouton, barre, icone, H, clamp, milliers, chrono } from './ui.js';
 const Q = new URLSearchParams(location.search),
   TACT = matchMedia('(pointer:coarse)').matches || Q.has('tact');
 let M = {};
@@ -34,7 +33,10 @@ M = {
   nb: 3,
   niv: 0,
   but: 12,
-  mode: 'solo',
+  mode: 'assaut',
+  al: 0,
+  circuit: 0,
+  regles: [],
   role: 'hasard',
   orient: '',
   ...M,
@@ -44,7 +46,16 @@ const garde = () => {
     localStorage.territoire = JSON.stringify(M);
   } catch {}
 };
-if (!PERSOS[M.perso]) M.perso = ORDRE[0];
+if (!ORDRE.includes(M.perso)) M.perso = ORDRE[0];
+// première visite depuis l'arrivée de l'Assaut : on le montre
+if (!M.v2) {
+  M.v2 = 1;
+  M.mode = 'assaut';
+}
+if (!MODES[M.mode]) M.mode = 'assaut';
+M.circuit = clamp(M.circuit | 0, 0, CIRCUITS.length - 1);
+M.regles = (Array.isArray(M.regles) ? M.regles : []).filter((k) => REGLES[k]);
+G.charge();
 const auto = () => (TACT ? ((navigator.deviceMemory || 4) <= 3 ? 0 : 1) : 2),
   qual = Q.has('q') ? +Q.get('q') : M.q < 0 ? auto() : M.q;
 const ecran = () => majEcran(M.orient, TACT);
@@ -69,6 +80,39 @@ if (!TACT && M.q < 0) {
 }
 // ------------------------------------------------------------------ menu
 let onglet = 0;
+const ecrans = new Ecrans({
+  M,
+  garde: () => garde(),
+  A,
+  tiroir: (...a) => tiroir(...a),
+  fiche: (a) => fiche(a),
+  toast: (q) => hudm.toast(q),
+  joue(o) {
+    surFerme = null;
+    $('tiroir').hidden = true;
+    demarre(o);
+  },
+});
+const hudm = new Affichage({
+  R,
+  A,
+  TACT,
+  vibre: (n) => vibre(n),
+  alerte: (...a) => alerte(...a),
+  outils: () => outils(),
+  fil: (...a) => fil(...a),
+  choisit(i) {
+    if (S.auth) choisir(S, S.J.get(moi), i);
+    else room.send({ t: 'carte', i });
+  },
+  ouvre() {
+    E.tir = E.saut = false;
+    relache();
+  },
+  ferme() {
+    if (!pauseOn) capture();
+  },
+});
 const natif = (e, q, court) => {
   e.lang = q.ar ? 'ar' : q.tr ? 'tr' : 'ja';
   e.dir = q.ar ? 'rtl' : 'ltr';
@@ -95,6 +139,8 @@ function fiche(anime) {
     s.append(el('span', '', n), b, el('b', '', String(t)));
     st.append(s);
   }
+  const ma = G.maitrise(M.perso);
+  st.append(boite('div', 'stat', el('span', '', 'Maîtrise'), barre(ma.f, 'xp'), el('b', '', String(ma.n))));
   te.append(st);
   const d = el('div', 'techs'),
     desc = el('p', 'desc'),
@@ -153,9 +199,31 @@ const NIVS = [
 ];
 M.niv = clamp(M.niv | 0, 0, 3);
 function resume() {
-  const m = { solo: 'Chacun pour soi', equipes: 'Équipes', cache: 'Cache-cache' }[M.mode] || 'Chacun pour soi',
-    n = Math.max(1, M.nb);
-  $('resume').textContent = `${m}, contre ${n} robot${n > 1 ? 's' : ''}`;
+  const n = Math.max(1, M.nb),
+    s = (n, t) => `${n} ${t}${n > 1 ? 's' : ''}`,
+    r = M.mode === 'course' || M.mode === 'cache' ? 0 : M.regles.length;
+  $('resume').textContent =
+    M.mode === 'assaut'
+      ? G.P.as[M.niv]
+        ? `Ton record : manche ${G.P.as[M.niv].m}`
+        : M.al
+          ? 'Avec ' + s(M.al, 'allié')
+          : 'Des vagues de machines'
+      : M.mode === 'course'
+        ? CIRCUITS[M.circuit].n
+        : `Contre ${s(n, 'robot')}`;
+  $('bmode').replaceChildren(
+    icone(MODES[M.mode].ic),
+    boite(
+      'span',
+      '',
+      el('b', '', MODES[M.mode].n),
+      el('small', '', r ? s(r, 'règle') + (r > 1 ? ' folles' : ' folle') : 'Changer de mode'),
+    ),
+    icone('mue'),
+  );
+  $('niveau').classList.toggle('sans', M.mode === 'course');
+  ecrans?.menu();
   $('nivt').textContent = 'Niveau : ' + NIVS[M.niv][0];
   $('nivd').textContent = NIVS[M.niv][1];
   [...document.querySelector('.crans').children].forEach((b, i) => {
@@ -183,6 +251,8 @@ for (const [i, k] of [
   ['brejoint', 'rejoindre'],
   ['baide', 'commandes'],
   ['bopt', 'reglages'],
+  ['batelier', 'atelier'],
+  ['bdefis', 'defis'],
 ])
   $(i).prepend(icone(k));
 let prep = 0;
@@ -226,7 +296,8 @@ $('nom').onchange = () => {
   if (room && etat === 'salon') majMoi();
 };
 let surFerme = null;
-function tiroir(titre, noeuds, ferme = null) {
+function tiroir(titre, noeuds, ferme = null, classe = '') {
+  $('tiroir').className = classe;
   $('contenu').replaceChildren(el('h2', '', titre), ...noeuds);
   $('tiroir').hidden = false;
   surFerme = ferme;
@@ -258,11 +329,6 @@ function rang(t, note, opts, val, f) {
   r.append(a, c);
   return r;
 }
-const bouton = (t, f, c = 'ok') => {
-  const b = el('button', c, t);
-  b.onclick = f;
-  return b;
-};
 const rangRole = (f) =>
   rang(
     'Ton rôle',
@@ -278,73 +344,106 @@ const rangRole = (f) =>
       f?.();
     },
   );
+/** score à atteindre, par mode */
+const BUTS = {
+  solo: [6, 12, 20],
+  equipes: [6, 12, 20],
+  mue: [7, 10, 13],
+  zone: [40, 70, 110],
+};
+const butDe = () => {
+  const L = BUTS[M.mode];
+  return !L ? 12 : L.includes(M.buts?.[M.mode]) ? M.buts[M.mode] : L[1];
+};
 const reglagesPartie = (maj) => {
-  const c = M.mode === 'cache';
+  const c = M.mode === 'cache',
+    as = M.mode === 'assaut';
   return [
-    rang(
-      'Mode',
-      c
-        ? 'Vingt secondes pour se cacher, puis deux minutes et demie de recherche. Un robot trouvé devient chercheur.'
-        : '',
-      [
-        ['solo', 'Chacun pour soi'],
-        ['equipes', 'Équipes'],
-        ['cache', 'Cache-cache'],
-      ],
-      M.mode,
-      (v) => {
-        M.mode = v;
-        garde();
-        envoieSalon();
-        maj?.();
-      },
-    ),
+    ecrans.modes(!!room, (v) => {
+      M.mode = v;
+      A.joue('clic', 0.5);
+      garde();
+      resume();
+      envoieSalon();
+      maj?.();
+    }),
+    M.mode === 'course' && ecrans.circuits(resume),
+    c &&
+      el(
+        'p',
+        'note',
+        'Vingt secondes pour se cacher, puis deux minutes et demie de recherche. Un robot trouvé devient chercheur.',
+      ),
     c &&
       rangRole(() => {
         if (room) majMoi();
       }),
-    rang(
-      'Robots ajoutés',
-      '',
-      [0, 1, 2, 3, 4, 5, 7].map((n) => [n, String(n)]),
-      M.nb,
-      (v) => {
-        M.nb = v;
-        envoieSalon();
-      },
-    ),
-    (() => {
-      const r = rang(
-        'Leur niveau',
-        NIVS[M.niv][1],
-        NIVS.map((q, i) => [i, q[0]]),
-        M.niv,
-        (v) => {
-          M.niv = v;
-          r.querySelector('p').textContent = NIVS[v][1];
-          resume();
-        },
-      );
-      r.classList.add('large');
-      return r;
-    })(),
-    !c &&
+    as &&
       rang(
-        'Victoire à',
-        'ou le meilleur score après 6 minutes',
-        [6, 12, 20].map((n) => [n, n + ' éliminations']),
-        M.but,
+        'Alliés',
+        'Des robots qui se battent avec toi',
+        [0, 1, 2, 3].map((n) => [n, String(n)]),
+        M.al,
         (v) => {
-          M.but = v;
+          M.al = v;
           envoieSalon();
         },
       ),
+    !as &&
+      M.mode !== 'course' &&
+      rang(
+        'Robots ajoutés',
+        '',
+        [0, 1, 2, 3, 4, 5, 7].map((n) => [n, String(n)]),
+        M.nb,
+        (v) => {
+          M.nb = v;
+          envoieSalon();
+        },
+      ),
+    M.mode !== 'course' &&
+      (() => {
+        const r = rang(
+          as ? 'Difficulté' : 'Leur niveau',
+          NIVS[M.niv][1],
+          NIVS.map((q, i) => [i, q[0]]),
+          M.niv,
+          (v) => {
+            M.niv = v;
+            r.querySelector('p').textContent = NIVS[v][1];
+            resume();
+          },
+        );
+        r.classList.add('large');
+        return r;
+      })(),
+    BUTS[M.mode] &&
+      rang(
+        'Victoire à',
+        'ou le meilleur score après 6 minutes',
+        BUTS[M.mode].map((n) => [n, n + ({ mue: ' robots', zone: ' points' }[M.mode] || ' éliminations')]),
+        butDe(),
+        (v) => {
+          (M.buts ??= {})[M.mode] = v;
+          envoieSalon();
+        },
+      ),
+    !c && M.mode !== 'course' && ecrans.regles(envoieSalon),
   ].filter(Boolean);
 };
-$('bsolo').onclick = solo;
+$('bsolo').onclick = () => {
+  if (M.nb < 1) M.nb = 3;
+  A.reveille();
+  demarre();
+};
+$('bmode').onclick = solo;
+$('batelier').onclick = () => ecrans.atelier();
+$('bdefis').onclick = () => ecrans.defis();
 function solo() {
   if (M.nb < 1) M.nb = 3;
-  tiroir('Contre des robots', [
+  const y = document.querySelector('.feuille').scrollTop,
+    ouvert = !$('tiroir').hidden;
+  tiroir('Choisis ta partie', [
     ...reglagesPartie(solo),
     bouton('Lancer la partie', () => {
       if (M.nb < 1) M.nb = 1;
@@ -352,6 +451,7 @@ function solo() {
       demarre();
     }),
   ]);
+  document.querySelector('.feuille').scrollTop = ouvert ? y : 0;
 }
 // sens du téléphone : demandé une fois, modifiable dans les réglages
 function sensTel(v) {
@@ -410,6 +510,8 @@ $('baide').onclick = () => {
         ['Clic droit ou A', 'première technique'],
         ['E', 'deuxième technique'],
         ['R', 'extension du territoire, jauge pleine'],
+        ['1, 2, 3', 'choisir une carte à l’Assaut ; R pour en voir d’autres, P pour passer'],
+        ['R à la Course', 'repartir du début'],
         ['Tab', 'scores'],
         ['Échap', 'pause'],
       ])
@@ -486,7 +588,7 @@ function options(extra = []) {
           ]
         : []),
       ...extra,
-    ],
+    ].filter(Boolean),
     av ? reprend : null,
   );
 }
@@ -494,7 +596,9 @@ function pause() {
   if (etat !== 'jeu' || pauseOn) return;
   pauseOn = true;
   relache();
+  const me = S.J.get(moi);
   options([
+    S.as && me && resumeCartes(me),
     bouton('Reprendre', ferme),
     bouton(
       'Quitter la partie',
@@ -527,6 +631,7 @@ const erreurNet = (e) =>
 const msgs = { msg: (L, m) => recu(L, m), left: (L) => parti(L) };
 $('bcree').onclick = async () => {
   A.reveille();
+  if (MODES[M.mode].solo) M.mode = 'assaut';
   tiroir('Ouverture du salon…', [el('p', 'note', 'On prépare le code.')], () => quitteSalon());
   const r = (room = new Room(msgs));
   try {
@@ -534,7 +639,7 @@ $('bcree').onclick = async () => {
     if (room !== r) return;
     etat = 'salon';
     moi = 1;
-    lobby = [{ id: 1, nom: cleanNom(M.nom), kind: M.perso, eq: 0, role: M.role }];
+    lobby = [{ id: 1, nom: cleanNom(M.nom), kind: M.perso, eq: 0, role: M.role, ...tenue() }];
     vueSalon();
   } catch (e) {
     if (room !== r) return;
@@ -567,7 +672,7 @@ async function rejoint(c) {
   room?.close();
   const r = (room = new Room(msgs));
   try {
-    await r.join(c, { nom: cleanNom(M.nom), kind: M.perso, role: M.role });
+    await r.join(c, { nom: cleanNom(M.nom), kind: M.perso, role: M.role, ...tenue() });
     if (room !== r) return;
     etat = 'salon';
   } catch (e) {
@@ -584,18 +689,20 @@ function quitteSalon() {
   etat = 'menu';
   lobby = [];
 }
+/** ce que mon robot porte : finition et atelier */
+const tenue = () => ({ fin: G.finDe(M.perso), at: G.P.at });
 function majMoi() {
   if (room.role === 'host') {
     const q = lobby.find((q) => q.id === 1);
     q.nom = cleanNom(M.nom);
     q.kind = M.perso;
-    q.role = M.role;
+    Object.assign(q, { role: M.role }, tenue());
     envoieSalon();
-  } else room.send({ t: 'moi', nom: M.nom, kind: M.perso, role: M.role });
+  } else room.send({ t: 'moi', nom: M.nom, kind: M.perso, role: M.role, ...tenue() });
 }
 function envoieSalon() {
   if (room?.role === 'host' && etat === 'salon') {
-    room.send({ t: 'salon', L: lobby, o: { mode: M.mode, nb: M.nb, but: M.but } });
+    room.send({ t: 'salon', L: lobby, o: { mode: M.mode, nb: M.nb, al: M.al, regles: M.regles, niv: M.niv } });
     vueSalon();
   }
 }
@@ -642,6 +749,24 @@ function vueSalon(o = M) {
           } catch {}
         },
         'sec',
+      ),
+    );
+  if (!hote && MODES[o.mode])
+    n.push(
+      boite(
+        'p',
+        'modeo',
+        icone(MODES[o.mode].ic),
+        boite(
+          'span',
+          '',
+          el('b', '', MODES[o.mode].n),
+          el(
+            'small',
+            '',
+            [MODES[o.mode].d, ...(o.mode === 'cache' ? [] : (o.regles || []).map((k) => REGLES[k]?.n + '.'))].join(' '),
+          ),
+        ),
       ),
     );
   n.push(ul, el('p', 'note', 'Ton robot'), per);
@@ -697,7 +822,7 @@ function parti(L) {
   envoieSalon();
 }
 let nid = 2;
-const K5 = (n) => (PERSOS[n] && Object.hasOwn(PERSOS, n) ? n : ORDRE[0]),
+const K5 = (n) => (ORDRE.includes(n) ? n : ORDRE[0]),
   num = (v) => (Number.isFinite(v) ? v : 0),
   rol = (r) => (r === 'cache' || r === 'cherche' ? r : 'hasard'),
   TOUCHES = ['n1', 'n2', 'ne', 'nt', 'np', 'ng'];
@@ -714,11 +839,25 @@ function recu(L, m) {
       }
       L.id = nid++;
       const e = lobby.filter((q) => q.eq).length * 2 < lobby.length ? 1 : 0,
-        q = { id: L.id, nom: cleanNom(m.nom), kind: K5(m.kind), eq: e, role: rol(m.role) };
+        q = {
+          id: L.id,
+          nom: cleanNom(m.nom),
+          kind: K5(m.kind),
+          eq: e,
+          role: rol(m.role),
+          fin: G.finValide(m.fin),
+          at: G.atelierValide(m.at),
+        };
       lobby.push(q);
       room.send({ t: 'toi', id: L.id }, L);
       if (S && etat === 'jeu') {
-        const p = S.ajoute(q.id, q.kind, q.nom, { eq: S.mode === 'cache' ? 1 : q.eq, own: false, nv: 0 });
+        const p = S.ajoute(q.id, q.kind, q.nom, {
+          eq: S.mode === 'cache' ? 1 : S.mode === 'assaut' ? 0 : q.eq,
+          own: false,
+          nv: 0,
+          fin: q.fin,
+          at: q.at,
+        });
         room.send({ t: 'plus', j: jpack(p) });
         room.send(partie(), L);
         fil(q.nom + ' arrive');
@@ -731,8 +870,12 @@ function recu(L, m) {
       q.nom = cleanNom(m.nom);
       q.kind = K5(m.kind);
       q.role = rol(m.role);
+      q.fin = G.finValide(m.fin);
+      q.at = G.atelierValide(m.at);
       envoieSalon();
     }
+    if (m.t === 'carte' && S?.as && ([0, 1, 2].includes(m.i) || m.i === 'r' || m.i === 'p'))
+      choisir(S, S.J.get(L.id), m.i);
     if (m.t === 'eq') {
       q.eq = 1 - q.eq;
       envoieSalon();
@@ -801,7 +944,21 @@ function recu(L, m) {
   } else if (m.t === 'go') {
     $('tiroir').hidden = true;
     surFerme = null;
-    lance({ auth: false, mode: m.mode, but: m.but, duree: m.duree, t: m.T });
+    lance({
+      auth: false,
+      mode: m.mode,
+      but: m.but,
+      duree: m.duree,
+      t: m.T,
+      niv: m.niv,
+      regles: m.regles,
+      as: m.as,
+      suite: m.suite,
+      limite: m.limite,
+    });
+    S.regles0 = m.regles0;
+    S.col = m.col;
+    S.caisses = m.caisses;
     for (const j of m.J) jdepack(j);
     m.piles.forEach((t, i) => {
       S.piles[i].t = t;
@@ -854,9 +1011,44 @@ function recu(L, m) {
     }
   }
 }
-const jpack = (p) => [p.id, p.nom, p.kind, p.eq, p.x, p.y, p.z, p.hp, p.k, p.d, p.mort, p.nv | 0],
+const PLUS = [
+  'fin',
+  'at',
+  'ca',
+  'foe',
+  'ech0',
+  'pv0',
+  'boss',
+  'copie',
+  'hors',
+  'pts',
+  'k0',
+  'offre',
+  'relances',
+  'boost',
+];
+const jpack = (p) => [
+    p.id,
+    p.nom,
+    p.kind,
+    p.eq,
+    p.x,
+    p.y,
+    p.z,
+    p.hp,
+    p.k,
+    p.d,
+    p.mort,
+    p.nv | 0,
+    Object.fromEntries(PLUS.filter((k) => p[k]).map((k) => [k, p[k]])),
+  ],
   jdepack = (j) => {
-    const p = S.ajoute(j[0], K5(j[2]), cleanNom(j[1]), { eq: j[3] ? 1 : 0, own: j[0] === moi });
+    const o = j[12] || {},
+      p = S.ajoute(j[0], o.foe && ENNEMIS[j[2]] ? j[2] : K5(j[2]), o.foe ? String(j[1]).slice(0, 30) : cleanNom(j[1]), {
+        eq: j[3] ? 1 : 0,
+        own: j[0] === moi,
+        ...o,
+      });
     S.pose(p, j[4], j[5], j[6]);
     p.hp = j[7];
     p.k = j[8];
@@ -874,28 +1066,69 @@ const partie = () => ({
   J: [...S.J.values()].map(jpack),
   piles: S.piles.map((p) => p.t),
   ter: S.ter,
+  niv: S.niv,
+  regles: S.regles,
+  regles0: S.regles0,
+  as: S.as,
+  suite: S.suite,
+  limite: S.limite,
+  col: S.col,
+  caisses: S.caisses,
 });
 // ------------------------------------------------------------------ partie
 const NOMS = ['Rivet', 'Boulon', 'Engrenage', 'Turbine', 'Clavette', 'Poulie', 'Cardan'];
 function lance(o) {
   S = new Sim(o);
-  setTimeout(() => S && R.prepare(new Set([...S.J.values()].map((p) => p.kind))), 400);
+  setTimeout(() => S && R.prepare(new Set(classe().map((p) => p.kind))), 400);
   S.moi = moi;
   tueur = null;
   cine = 0;
   finT = 0;
+  serieMax = 0;
   $('fil').replaceChildren();
   $('tab').hidden = true;
   for (const r of R.rob.values()) R.s.remove(r.g);
   R.rob.clear();
 }
-function demarre() {
-  const L = room ? lobby : [{ id: 1, nom: cleanNom(M.nom || 'Toi'), kind: M.perso, eq: 0, role: M.role }],
-    cc = M.mode === 'cache';
+let defiEn = null; // défi du jour en cours
+/** o.defi : le défi du jour, avec son robot et ses règles */
+function demarre(o = {}) {
+  defiEn = (!room && o.defi) || null;
+  const D = defiEn,
+    mode = D ? 'assaut' : M.mode,
+    L = room
+      ? lobby
+      : [
+          {
+            id: 1,
+            nom: cleanNom(M.nom || 'Toi'),
+            kind: D ? D.kind : M.perso,
+            eq: 0,
+            role: M.role,
+            fin: G.finDe(D ? D.kind : M.perso),
+            at: D ? {} : G.P.at,
+          },
+        ],
+    cc = mode === 'cache',
+    as = mode === 'assaut',
+    niv = D ? D.niv : M.niv;
   moi = 1;
-  lance({ auth: true, mode: M.mode, but: M.but });
+  lance({
+    auth: true,
+    mode,
+    but: butDe(),
+    niv,
+    regles: D ? D.regles.slice() : cc || mode === 'course' ? [] : M.regles.slice(),
+    ...(as && room ? { limite: 25 } : {}),
+    ...(as && TACT ? { maxFoe: 11 } : {}),
+  });
   const reste = ORDRE.filter((k) => !L.some((q) => q.kind === k)),
-    nb = Math.min(Math.max(M.nb, L.length > 1 ? 0 : 1), 8 - L.length),
+    nb =
+      mode === 'course' || D
+        ? 0
+        : as
+          ? Math.min(M.al, 8 - L.length)
+          : Math.min(Math.max(M.nb, L.length > 1 ? 0 : 1), 8 - L.length),
     n = L.length + nb;
   // cache-cache : un chercheur pour quatre robots, en suivant les envies puis au hasard
   const env = cc
@@ -905,7 +1138,15 @@ function demarre() {
         .slice(0, Math.max(1, Math.round(n / 4)))
         .map((q) => q[1])
     : [];
-  L.forEach((q, i) => S.ajoute(q.id, q.kind, q.nom, { eq: cc ? +env.includes(i) : q.eq, own: q.id === 1, nv: 0 }));
+  L.forEach((q, i) =>
+    S.ajoute(q.id, q.kind, q.nom, {
+      eq: cc ? +env.includes(i) : as ? 0 : q.eq,
+      own: q.id === 1,
+      nv: 0,
+      fin: q.fin,
+      at: q.at,
+    }),
+  );
   for (let i = 0; i < nb; i++) {
     const a = [0, 0];
     for (const p of S.J.values()) a[p.eq]++;
@@ -913,8 +1154,42 @@ function demarre() {
       100 + i,
       reste.length ? reste.splice((Math.random() * reste.length) | 0, 1)[0] : ORDRE[(Math.random() * ORDRE.length) | 0],
       NOMS[i],
-      { eq: cc ? +env.includes(L.length + i) : a[1] < a[0] ? 1 : 0, bot: new Bot(M.niv) },
+      {
+        eq: cc ? +env.includes(L.length + i) : as ? 0 : a[1] < a[0] ? 1 : 0,
+        bot: new Bot(as ? Math.max(1, niv) : niv),
+      },
     );
+  }
+  if (mode === 'course') {
+    prepareCourse(S, M.circuit);
+    placeCourse(S, S.J.get(1));
+    const r = G.P.co[M.circuit];
+    if (r?.g?.length > 8)
+      S.ombre = {
+        id: 'f',
+        kind: ORDRE.includes(r.k) ? r.k : ORDRE[0],
+        fin: 'spectre',
+        g: r.g,
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        yaw: 0,
+        pitch: 0,
+        hp: 1,
+        mort: 0,
+        inv: 0,
+        ground: true,
+        anT: 9,
+        cf: 0,
+        esq: 0,
+        renv: 0,
+        an: '',
+        main: true,
+        ech: 1,
+      };
   }
   room?.send(partie());
   debut();
@@ -930,6 +1205,7 @@ function debut() {
   p.inp = E;
   for (const n in p.vu) p.vu[n] = 0;
   document.documentElement.style.setProperty('--e', PERSOS[p.kind].e);
+  hudm.debut(S, moi);
   outils();
   capture();
   if (TACT) {
@@ -971,6 +1247,9 @@ function hud(on) {
   document.body.classList.toggle('jeu', on);
 }
 function quitte() {
+  cloture(false);
+  defiEn = null;
+  hudm.fermeCartes();
   S = null;
   hud(false);
   relache();
@@ -986,6 +1265,7 @@ function quitte() {
 }
 function retour() {
   if (!S) return;
+  defiEn = null;
   if (room) {
     if (room.role === 'host') {
       S = null;
@@ -1009,7 +1289,7 @@ const E = videEntree(),
   T = {};
 const sens = () => (0.0021 * M.sens) / 100;
 function capture() {
-  if (!TACT && etat === 'jeu' && !Q.has('bot'))
+  if (!TACT && etat === 'jeu' && !Q.has('bot') && !hudm.ouvert)
     $('c')
       .requestPointerLock?.()
       ?.catch?.(() => {});
@@ -1028,7 +1308,7 @@ addEventListener('mousemove', (e) => {
 let verrou = false;
 document.addEventListener('pointerlockchange', () => {
   const l = !!document.pointerLockElement;
-  if (!l && verrou && etat === 'jeu' && !finT) {
+  if (!l && verrou && etat === 'jeu' && !finT && !hudm.ouvert) {
     E.tir = E.saut = false;
     pause();
   }
@@ -1059,6 +1339,11 @@ addEventListener('keydown', (e) => {
   if (etat !== 'jeu') return;
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
   if (e.repeat || pauseOn) return;
+  if (hudm.ouvert && e.code !== 'Escape' && e.code !== 'Tab') return;
+  if (e.code === 'KeyR' && S?.mode === 'course' && !finT) {
+    placeCourse(S, S.J.get(moi));
+    return;
+  }
   T[e.code] = 1;
   if (e.code === 'Space') E.saut = true;
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') E.ne++;
@@ -1198,7 +1483,7 @@ const vibre = (n) => {
 function entree(dt) {
   const p = S.J.get(moi);
   if (!p) return;
-  if (pauseOn) {
+  if (pauseOn || hudm.ouvert) {
     E.mx = E.mz = 0;
     E.tir = E.saut = false;
     return;
@@ -1243,9 +1528,13 @@ const R1 = (a, b) => a + Math.random() * (b - a),
       ? S.gagnant
         ? p.role === 1
         : !p.eq
-      : S.mode === 'equipes'
-        ? p.eq === S.gagnant
-        : p.id === S.gagnant;
+      : S.as
+        ? !!S.as.gagne
+        : S.mode === 'course'
+          ? true
+          : S.mode === 'equipes'
+            ? p.eq === S.gagnant
+            : p.id === S.gagnant;
 // ------------------------------------------------------------------ réactions : image, son, affichage
 const nomDe = (i) => S.J.get(i)?.nom || '?';
 function fil(t, m) {
@@ -1265,7 +1554,7 @@ function nombre(x, y, z, d, f) {
   }
   Object.assign(n, { x: x + (Math.random() - 0.5) * 0.5, y: y + 0.7, z, t: f === 'ping' ? 1.8 : 0.8 });
   n.e.textContent = f === 'ping' ? d : Math.round(d);
-  n.e.className = f === 'ping' ? 'ping' : f ? 'f' : '';
+  n.e.className = f === 'ping' ? 'ping' : f === 2 ? 'c' : f ? 'f' : '';
   n.e.style.display = '';
 }
 /** titre du territoire : lettres qui arrivent une à une, écriture d'origine en grand derrière */
@@ -1330,6 +1619,82 @@ function ouvreTer(X, f, k, e) {
       }),
   });
 }
+/** une machine se casse : plus petit et plus bref qu'un robot, il en tombe beaucoup */
+function petiteCasse(f, P) {
+  const X = R.fx,
+    e = PERSOS[P.kind].e,
+    h = 0.7 * (P.ech || 1);
+  A.casse(f, P.kind === 'doree');
+  X.gerbe(f.x, f.y + h, f.z, 16, [1, 0.6, 0.25], 9);
+  X.fumee(f.x, f.y + h, f.z, 4, [0.12, 0.12, 0.13], 0.8, 2.4, 0.9, 0.45);
+  X.lueur(f.x, f.y + h, f.z, 1.2, '#ffb060', 0.12, 2);
+  X.anneau(f.x, f.y + h, f.z, 1.3, e, 0.25, 1.6);
+}
+// ------------------------------------------------------------------ ce qui compte pour les missions, les trophées et le bilan
+let aVoir = 0,
+  serieMax = 0;
+function note(f, P, me) {
+  if (Q.has('bot') && !Q.has('debug')) return;
+  const m = f.id === moi;
+  if (f.t === 'mort' && P) {
+    if (P.boss) {
+      G.compte('geants');
+      G.compte('g_' + P.kind);
+    }
+    if (f.de !== moi || m) return;
+    G.compte(P.foe ? 'machines' : 'robots');
+    if (P.kind === 'doree') G.compte('dorees');
+    if (f.te) G.compte('tech');
+    if (me && !me.ground) G.compte('vol');
+    if (f.co > 2) {
+      serieMax = Math.max(serieMax, f.co);
+      G.record('serie', f.co);
+    }
+  } else if (f.t === 'ter' && m) G.compte('ter');
+  else if (f.t === 'prise' && m) G.compte('caisses');
+  else if (f.t === 'mue' && m) G.compte('mues');
+  else if (f.t === 'pts') {
+    const q = f.L.find((q) => q[0] === moi);
+    if (q) G.compte('zone', q[1]);
+  } else if (f.t === 'carte' && m && f.c) {
+    G.compte('cartes');
+    if (!G.P.ca.includes(f.c)) {
+      G.P.ca.push(f.c);
+      if (CARTES[f.c].r === 4) hudm.toast({ s: 'carte', n: CARTES[f.c].n, b: 0, ic: CARTES[f.c].ic });
+    }
+  } else if (f.t === 'as' && f.v.ph) {
+    if (f.v.ph === 'combat') G.record('manche', S.as.m);
+    if (f.v.ph === 'calme') G.record('finie', S.as.m);
+  } else return;
+  aVoir = 1;
+}
+/** fin ou abandon d'une partie : verse les gains, une seule fois */
+function cloture(fini) {
+  const me = S?.J.get(moi);
+  if (!me || S.clos) return S?.clos;
+  const as = S.as;
+  if (!fini && S.etat !== 'fin' && S.t < 15) return;
+  return (S.clos = G.bilan({
+    mode: S.mode,
+    kind: me.k0 || me.kind,
+    niv: S.niv,
+    win: fini && gagne(me),
+    fini,
+    k: me.k,
+    m: as?.m,
+    finie: as ? as.m - (as.ph === 'combat' ? 1 : 0) : 0,
+    boul: Math.floor(as?.boul || 0),
+    pts: as?.pts || 0,
+    serie: serieMax,
+    zone: me.pts || 0,
+    t: S.co3?.fini ? S.co3.t : 0,
+    circuit: S.co3?.c,
+    trace: S.co3?.trace,
+    defi: defiEn?.j,
+    regles: S.regles0,
+    contre: S.J.size > 1,
+  }));
+}
 let tq = 0,
   al = 0;
 const alerte = (t, d = 1.6) => {
@@ -1353,6 +1718,8 @@ function reagit(f) {
     return;
   }
   const c = { S, X, A, vue: R, me, P, e, m, vibre };
+  note(f, P, me);
+  if (hudm.reagit(f, c)) return;
   if (f.t === 'act') {
     const [dx, dy, dz] = dir(P.yaw, P.pitch),
       vx = P.x + dx * 0.9,
@@ -1413,22 +1780,42 @@ function reagit(f) {
     COUPS[f.src]?.image?.(f, c);
     if (f.src === 'choc') R.secoue(1);
   } else if (f.t === 'mort') {
-    A.mort(f);
-    X.gerbe(f.x, f.y + 1, f.z, 40, [1, 0.6, 0.25], 12);
-    X.fumee(f.x, f.y + 0.8, f.z, 14, [0.12, 0.12, 0.13], 1.3, 3, 1.4, 0.6);
-    X.flash(f.x, f.y + 1, f.z, 8, '#ffb060', 4, 0.35);
-    X.anneau(f.x, f.y + 1, f.z, 2.6, '#ffb060', 0.35, 2);
-    X.onde(f.x, solSous(f.x, f.z, f.y + 0.3)[0], f.z, 4.2, e, 0.6);
-    X.colonne(f.x, f.y, f.z, 0.9, 7, e, 0.8);
-    X.dome(f.x, f.y + 0.9, f.z, 2.4, '#ffb060', 0.35);
-    X.lance('tole', f.x, f.y + 0.9, f.z, 12, 7, {
-      p: () => ({ s: 0.07 + Math.random() * 0.13, vie: 1.2, c: PERSOS[k].c.base }),
-    });
+    const foe = P?.foe && !P.copie,
+      gros = P?.boss;
+    if (foe && !gros) petiteCasse(f, P);
+    else {
+      A.mort(f);
+      X.gerbe(f.x, f.y + 1, f.z, 40, [1, 0.6, 0.25], 12);
+      X.fumee(f.x, f.y + 0.8, f.z, 14, [0.12, 0.12, 0.13], 1.3, 3, 1.4, 0.6);
+      X.flash(f.x, f.y + 1, f.z, 8, '#ffb060', 4, 0.35);
+      X.anneau(f.x, f.y + 1, f.z, 2.6, '#ffb060', 0.35, 2);
+      X.onde(f.x, solSous(f.x, f.z, f.y + 0.3)[0], f.z, 4.2, e, 0.6);
+      X.colonne(f.x, f.y, f.z, 0.9, 7, e, 0.8);
+      X.dome(f.x, f.y + 0.9, f.z, 2.4, '#ffb060', 0.35);
+      X.lance('tole', f.x, f.y + 0.9, f.z, 12, 7, {
+        p: () => ({ s: (0.07 + Math.random() * 0.13) * (gros ? 2 : 1), vie: 1.2, c: PERSOS[k].c.base }),
+      });
+      if (gros) {
+        for (let i = 0; i < 5; i++)
+          X.tm.push({
+            t: 0.12 + i * 0.16,
+            f: () => {
+              const q = [f.x + R1(-1.6, 1.6), f.y + R1(0.4, 3), f.z + R1(-1.6, 1.6)];
+              explosion(X, ...q, 1.8);
+              boum(A, { x: q[0], y: q[1], z: q[2] }, 0.8);
+            },
+          });
+        X.onde(f.x, f.y, f.z, 12, '#ff5a3c', 1.1, 3);
+        R.secoue(1.2);
+        S.ralenti = { k: 0.3, t: 0.7 };
+      }
+    }
     const v = MORT[f.src] || (f.src?.[0] === 'T' ? 'dans son territoire' : '');
-    fil(
-      f.de === f.id || !S.J.has(f.de) ? nomDe(f.id) + ' est en pièces' : `${nomDe(f.de)} démonte ${nomDe(f.id)} ${v}`,
-      m || f.de === moi,
-    );
+    if (!P?.foe || gros)
+      fil(
+        f.de === f.id || !S.J.has(f.de) ? nomDe(f.id) + ' est en pièces' : `${nomDe(f.de)} démonte ${nomDe(f.id)} ${v}`,
+        m || f.de === moi,
+      );
     if (f.de === moi && !m) {
       tq = 1.6;
       $('touche').className = 'k';
@@ -1550,7 +1937,7 @@ function affiche(dt) {
     ['t1', 'b1', p.c1],
     ['t2', 'b2', p.c2],
   ]) {
-    const n = c > 0.05 ? (c < 1 ? c.toFixed(1) : String(Math.ceil(c))) : '';
+    const n = c > 0.05 ? (c < 1 ? c.toFixed(1).replace('.', ',') : String(Math.ceil(c))) : '';
     if (TACT) {
       const d = $(b).lastChild;
       if (d.textContent !== n) d.textContent = n;
@@ -1600,13 +1987,22 @@ function affiche(dt) {
         : PERSOS[p.kind].conseil?.(p, TACT) ||
             (pl && !S.ter ? (TACT ? 'Ton territoire est prêt' : 'R : étends ton territoire') : ''),
     );
+  hudm.pas(dt, S, p);
   $('mortm').hidden = !p.mort || !!finT;
   if (p.mort) {
     const q = S.J.get(tueur);
     $('mortm').innerHTML = '';
     $('mortm').append(
       el('b', '', q && q !== p ? q.nom + " t'a démonté" : 'En pièces'),
-      el('span', '', 'Remontage dans ' + Math.max(1, Math.ceil(p.mort)) + ' s'),
+      el(
+        'span',
+        '',
+        p.hors
+          ? 'Tu reviens à la fin de la manche, si les autres tiennent'
+          : S.as && !S.as.vies
+            ? 'Plus de remontage'
+            : 'Remontage dans ' + Math.max(1, Math.ceil(p.mort)) + ' s',
+      ),
     );
   }
   R.titreT = (R.titreT || 0) - dt;
@@ -1626,9 +2022,14 @@ function affiche(dt) {
     }
   if ((lent -= dt) > 0) return;
   lent = 0.25;
+  if (aVoir) {
+    aVoir = 0;
+    for (const q of G.verifie()) hudm.toast(q);
+  }
   const r = Math.max(0, S.prep ? PREP - S.t : S.duree - S.t);
   tx('chrono', Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0'));
-  const l = [...S.J.values()].sort((a, b) => b.k - a.k || a.d - b.d);
+  const val = (q) => (S.mode === 'zone' ? q.pts || 0 : q.k),
+    l = classe();
   const sc = $('score');
   sc.replaceChildren(
     ...(S.mode === 'cache'
@@ -1642,7 +2043,7 @@ function affiche(dt) {
         ? [0, 1].map((e) => {
             const s = el('span', p.eq === e ? 'moi' : '', e ? 'Rouge' : 'Bleue');
             s.style.setProperty('--k', e ? '#ff5146' : '#58b4ff');
-            s.append(el('b', '', String(l.filter((q) => q.eq === e).reduce((a, q) => a + q.k, 0))));
+            s.append(el('b', '', String(l.filter((q) => q.eq === e).reduce((a, q) => a + val(q), 0))));
             return s;
           })
         : [...new Set([l[0], l[1], p])]
@@ -1651,23 +2052,30 @@ function affiche(dt) {
             .map((q) => {
               const s = el('span', q === p ? 'moi' : '', q.nom);
               s.style.setProperty('--k', PERSOS[q.kind].e);
-              s.append(el('b', '', String(q.k)));
+              s.append(el('b', '', S.mode === 'mue' ? `${Math.min(q.k + 1, S.but)}/${S.but}` : String(val(q))));
               return s;
             })),
   );
   R.ecran(
-    l.map((q) => ({ n: q.nom, k: q.k, c: PERSOS[q.kind].e, moi: q === p })),
-    { equipes: 'Équipes', cache: 'Cache-cache' }[S.mode] || 'Chacun pour soi',
+    l.map((q) => ({ n: q.nom, k: val(q), c: PERSOS[q.kind].e, moi: q === p })),
+    S.as?.m ? `Assaut, manche ${S.as.m}` : MODES[S.mode].n,
   );
   $('tab').hidden = !tab;
   if (tab) tableau($('tab'), l);
 }
+/** les joueurs, du meilleur au moins bon ; les machines n'y sont pas */
+const classe = () =>
+  [...S.J.values()]
+    .filter((q) => !q.foe)
+    .sort((a, b) => (S.mode === 'zone' ? (b.pts || 0) - (a.pts || 0) : 0) || b.k - a.k || a.d - b.d);
 function tableau(n, l) {
   const cc = S.mode === 'cache',
     t = el('table'),
     h = el('tr');
   if (cc) l = [...l].sort((a, b) => a.role - b.role || (b.tr ?? 1e9) - (a.tr ?? 1e9));
-  for (const x of cc ? ['Robot', 'Résultat', 'A trouvé'] : ['Robot', 'Éliminations', 'Démontages'])
+  for (const x of cc
+    ? ['Robot', 'Résultat', 'A trouvé']
+    : ['Robot', S.mode === 'zone' ? 'Points' : S.as ? 'Machines' : 'Éliminations', 'Démontages'])
     h.append(el('th', '', x));
   t.append(h);
   for (const q of l) {
@@ -1693,7 +2101,7 @@ function tableau(n, l) {
             ),
             el('td', '', String(q.k)),
           ]
-        : [el('td', '', String(q.k)), el('td', '', String(q.d))]),
+        : [el('td', '', String(S.mode === 'zone' ? q.pts || 0 : q.k)), el('td', '', String(q.d))]),
     );
     t.append(r);
   }
@@ -1707,7 +2115,10 @@ function ecranFin() {
     me = S.J.get(moi),
     win = gagne(me),
     cc = S.mode === 'cache',
-    l = [...S.J.values()].sort((a, b) => b.k - a.k || a.d - b.d);
+    l = classe(),
+    as = S.as,
+    co = S.co3,
+    b = cloture(true);
   const h = !room || room.role === 'host';
   const n = tableau(el('div'), l);
   tiroir(
@@ -1715,11 +2126,17 @@ function ecranFin() {
       ? g
         ? 'Tout le monde est trouvé'
         : 'Les cachés gagnent'
-      : win
-        ? 'Victoire'
-        : S.mode === 'equipes'
-          ? 'Défaite'
-          : (S.J.get(g)?.nom || '?') + ' gagne',
+      : as
+        ? as.gagne
+          ? 'La chambre est à toi'
+          : `Tombé à la manche ${as.m}`
+        : co
+          ? chrono(co.t) + ' s'
+          : win
+            ? 'Victoire'
+            : S.mode === 'equipes'
+              ? 'Défaite'
+              : (S.J.get(g)?.nom || '?') + ' gagne',
     [
       ...(cc
         ? [
@@ -1734,14 +2151,38 @@ function ecranFin() {
             ),
           ]
         : []),
-      n,
+      as &&
+        boite(
+          'p',
+          'gros2',
+          el('b', '', milliers(as.pts)),
+          el('span', '', ` points${defiEn ? ', défi du jour' : ''}`),
+          G.P.as[S.niv] && !defiEn
+            ? el('small', '', `Record : manche ${G.P.as[S.niv].m}, ${milliers(G.P.as[S.niv].p)} points`)
+            : null,
+        ),
+      co && podium(co),
+      as && resumeCartes(me),
+      b && ecrans.bilan(b, me.k0 || me.kind),
+      (!as && !co) || S.J.size > 1 ? n : null,
       ...(h
         ? [
             bouton('Rejouer', () => {
               $('tiroir').hidden = true;
               surFerme = null;
-              demarre();
+              demarre(defiEn ? { defi: defiEn } : {});
             }),
+            defiEn && ecrans.partage(defiEn, G.P.de[defiEn.j]),
+            !room &&
+              bouton(
+                'Atelier',
+                () => {
+                  surFerme = null;
+                  retour();
+                  ecrans.atelier();
+                },
+                'sec',
+              ),
             bouton(
               room ? 'Revenir au salon' : 'Menu',
               () => {
@@ -1753,8 +2194,27 @@ function ecranFin() {
             ),
           ]
         : [el('p', 'note', "L'hôte peut relancer la partie.")]),
-    ],
+    ].filter(Boolean),
     retour,
+  );
+  document.querySelector('.feuille').scrollTop = 0;
+  for (const q of b?.N || []) hudm.toast(q);
+}
+/** les trois médailles d'un circuit et ce qui manque pour la suivante */
+function podium(co) {
+  const or = CIRCUITS[co.c].or,
+    n = el('div', 'podium');
+  for (const [m, k] of MEDAILLES)
+    n.append(boite('span', co.t <= or * k ? 'ok2' : '', el('i', 'med ' + m), chrono(or * k, 1) + ' s'));
+  return n;
+}
+function resumeCartes(p) {
+  const L = Object.entries(p.ca || {}).sort((a, b) => CARTES[b[0]].r - CARTES[a[0]].r);
+  if (!L.length) return null;
+  return boite(
+    'div',
+    'prises',
+    ...L.map(([k, n]) => boite('span', 'r' + CARTES[k].r, icone(CARTES[k].ic), CARTES[k].n + (n > 1 ? ' ×' + n : ''))),
   );
 }
 // ------------------------------------------------------------------ boucle
@@ -1826,7 +2286,7 @@ function simule(dt) {
   let d = dt * k;
   if (S.mort) return 0;
   const me = S.J.get(moi);
-  if (Q.has('bot') && me) {
+  if (Q.has('bot') && me && !window.__main) {
     me.auto ??= new Bot(2);
   }
   while (d > 1e-5) {
@@ -1853,9 +2313,43 @@ function simule(dt) {
       }
     }
     S.pas(h);
+    if (S.co3 && me) course(h, me);
+    if (me?.auto && me.offre && S.auth && Q.has('bot')) choisir(S, me, 0);
     while (S.fx.length) reagit(S.fx.shift());
   }
   return dt * k;
+}
+/** la course : compte à rebours, anneaux, fantôme */
+function course(dt, p) {
+  const C = S.co3,
+    X = R.fx,
+    i = C.i,
+    q = S.etat === 'jeu' && pasCourse(S, p, dt),
+    o = S.ombre;
+  if (o) {
+    const [x, y, z, w] = fantome(o.g, Math.max(0, C.t));
+    o.vx = dt ? (x - o.x) / dt : 0;
+    o.vz = dt ? (z - o.z) / dt : 0;
+    if (H(o.vx, o.vz) > 30) o.vx = o.vz = 0;
+    Object.assign(o, { x, y, z, yaw: w });
+    o.ground = Math.abs(solSous(x, z, y + 0.3)[0] - y) < 0.2;
+    o.anT += dt;
+  }
+  if (!q) return;
+  if (q === 'compte') A.compte(0);
+  if (q === 'depart') {
+    A.compte(1);
+    alerte('Fonce !', 1);
+  }
+  if (q === 'anneau' || q === 'fin') {
+    const r = C.L[i];
+    X.anneau(r[0], r[1], r[2], 2.4, '#3dffb0', 0.4, 3);
+    X.gerbe(r[0], r[1], r[2], 26, [0.3, 1, 0.7], 8);
+    A.anneau(i / C.L.length);
+    vibre(20);
+    p.vol = Math.min(100, p.vol + 35); // chaque anneau redonne de quoi voler
+  }
+  if (q === 'fin') S.dit({ k: 'fin', g: moi });
 }
 // la finesse baisse seulement si ça accélère vraiment : un écran bridé à 30 images par seconde garde sa netteté
 let av = performance.now(),
@@ -1959,7 +2453,8 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerup', () => {
   tourne = 0;
 });
-let vitY = 0;
+let vitY = 0,
+  decale = 0;
 function vitrine(dt) {
   let p = vit.J.get('v');
   if (!p || p.kind !== M.perso) {
@@ -1990,6 +2485,7 @@ function vitrine(dt) {
     vit.J.set('v', p);
     vr = 0;
   }
+  p.fin = G.finDe(p.kind);
   vr += dt;
   p.anT += dt;
   if (entreeVit) {
@@ -2030,6 +2526,13 @@ function vitrine(dt) {
       c.rotation.set(0, 0, 0);
       c.position.set(x - 1.7 + a * 4 - e * 0.6, y + 1.35 - e * 0.55, z - 5.3 - e * (po ? 0 : 0.7));
       c.lookAt(x, y + (po ? -0.35 + e * 0.9 : 0.72 + e * 0.9), z);
+      // atelier ouvert sur le côté (ou en bas) : le robot se décale pour rester visible
+      const cote = !$('tiroir').hidden && $('tiroir').classList.contains('cote');
+      decale += ((cote ? 1 : 0) - decale) * Math.min(1, dt * 7);
+      if (po) {
+        c.fov += 27 * decale;
+        c.rotateX(-0.3 * decale);
+      } else c.rotateY(-0.23 * decale);
       c.updateProjectionMatrix();
     },
   });
@@ -2094,6 +2597,14 @@ if (Q.has('debug'))
     M,
     E,
     demarre,
+    /** laisse un robot jouer à ma place */
+    pilote(niv = 2) {
+      S.J.get(moi).auto = new Bot(niv);
+    },
+    G,
+    ecrans,
+    hudm,
+    choisir,
     reagit,
     get room() {
       return room;

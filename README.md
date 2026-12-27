@@ -10,7 +10,7 @@ Un jeu de tir à la première personne entre robots miniatures, dans une chambre
 2. Les amis ouvrent le lien et appuient sur « Entrer ».
 3. L'hôte choisit le mode, les robots ajoutés, le score à atteindre, puis lance la partie.
 
-Trois modes : chacun pour soi, en équipes, cache-cache.
+Six modes à plusieurs : Assaut, chacun pour soi, équipes, la Mue, la Zone, cache-cache. La Course se joue seul.
 
 Jusqu'à 8 joueurs, robots compris. L'hôte doit garder la page ouverte : c'est son appareil qui arbitre.
 
@@ -40,6 +40,25 @@ Chaque territoire a sa parade, dure 9 secondes et se brise si son auteur prend a
 
 Quatre niveaux, réglables dès l'accueil : Tranquille (ils visent mal, frappent doucement et attaquent un par un), Normal, Costaud, Redoutable.
 
+## Assaut
+
+Seul ou à plusieurs, contre des vagues de machines de plus en plus dures : neuf sortes, avec un robot géant toutes les cinq manches.
+
+- Après chaque manche, on choisit une carte parmi trois. Il y en a 46. Deux cartes qui vont ensemble débloquent une fusion.
+- Les boulons ramassés restent après la partie.
+- La manche 20 est à battre ; ensuite, c'est sans fin.
+
+## Les autres modes
+
+- La Mue : chaque robot démonté te change en un autre. Le premier à les avoir tous été gagne.
+- La Zone : tenir le cercle pour marquer. Il change de place.
+- La Course : quatre circuits d'anneaux, avec des médailles et le fantôme de ton meilleur temps.
+- Dix règles folles à mélanger : sur la Lune, géants, minuscules, billard…
+
+## Progresser
+
+L'atelier échange les boulons contre des améliorations, valables à l'Assaut, et des couleurs pour les robots. Il y a aussi trois missions et un défi par jour, 31 trophées, une maîtrise par robot et des records. Tout se gagne en jouant. La sauvegarde reste dans le navigateur.
+
 ## Cache-cache
 
 Les cachés ont 20 secondes pour trouver une planque, puis doivent tenir 150 secondes. Un robot trouvé devient chercheur. Les chercheurs ont un sonar, les cachés un leurre. Se plier (touche C ou bouton) permet de passer sous le lit et sous les meubles.
@@ -63,6 +82,9 @@ node tests/equilibre.mjs 8 2     # équilibre entre les robots
 node tests/equilibre.mjs 8 2 --robot=lucas   # seulement les duels d'un robot
 node tests/niveaux.mjs 16        # difficulté : joueurs simulés contre chaque niveau
 node tests/cache.mjs 24          # cache-cache, planques et tiroirs
+node tests/assaut.mjs            # manche atteinte à l'Assaut, par niveau
+node tests/course.mjs            # un robot termine chaque circuit
+node tests/progres.mjs           # boulons, missions, trophées
 node tests/reseau.mjs            # partie à trois navigateurs (serveur de dev lancé)
 node tests/reseau.mjs cache       # la même chose en cache-cache
 node tests/froid.mjs "http://localhost:5192/?debug" 9511   # temps du tout premier lancement

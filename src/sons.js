@@ -554,6 +554,108 @@ export class Sons {
     this.joue('metalL', 0.9, null, 0.4, { dans: 0.55 });
     PERSOS[k].ter.son?.(this);
   }
+  // ---- modes : rien que des bruits de matière, jamais de notes
+  /** une machine se casse ; plusieurs à la fois n'en font pas dix fois plus */
+  casse(p, belle) {
+    const t = performance.now();
+    if (t - (this.casT || 0) < 55) return;
+    this.casT = t;
+    this.joue(au(['etain', 'plaqueP', 'metalM']), 0.7, p, R(0.8, 1.3));
+    this.grain(0.6, p, au(['cran', 'crepite']), 0.22, R(700, 2600), { g: 7 });
+    this.corps(0.5, p, 210, 40, 0.22);
+    if (belle) for (let i = 0; i < 4; i++) this.joue('pieces', 1, null, R(0.8, 1.2), { dans: i * 0.08 });
+  }
+  arrivee(p) {
+    this.souffle(0.35, p, 300, 2600, 0.35, 1.2);
+    this.joue('metalP', 0.4, p, R(0.6, 0.9));
+  }
+  /** un géant se pose */
+  colosse(p) {
+    this.corps(1.3, null, 70, 20, 1.6, 'sine', 0.2);
+    this.joue('porte', 1, null, 0.45);
+    this.joue('metalL', 1, null, 0.4, { dans: 0.12 });
+    this.joue('grince', 0.9, p, 0.5, { dans: 0.4 });
+    this.grain(0.9, null, 'brun', 1.3, 130, { g: 12 });
+  }
+  /** début de manche : volets et ferraille */
+  sirene(boss) {
+    this.joue('porte', 0.8, null, boss ? 0.5 : 0.8);
+    this.grain(0.5, null, 'cran', 0.5, boss ? 500 : 1200, { g: 9 });
+    this.corps(0.6, null, boss ? 80 : 130, 40, 0.5);
+  }
+  victoireManche() {
+    this.joue('pieces', 0.8, null, 0.9);
+    this.joue('rebut', 0.4, null, 0.8, { dans: 0.1 });
+    this.souffle(0.5, null, 300, 3200, 0.6, 0.8);
+  }
+  carte(r) {
+    this.joue('livre', 0.9, null, 1.3);
+    this.joue('clic', 0.7, null, 0.8, { dans: 0.06 });
+    if (r > 2) {
+      this.souffle(0.8, null, 200, 5200, 0.7, 1.4);
+      this.joue('verreL', 0.6, null, 0.7, { dans: 0.12 });
+      this.corps(0.7, null, 60, 240, 0.5, 'sine', 0.2);
+    }
+  }
+  ramasse(g) {
+    const t = performance.now();
+    if (t - (this.ramT || 0) < 45) return;
+    this.ramT = t;
+    if (g === 'b') this.joue('metalP', 0.22, null, R(1.5, 2.1));
+    else {
+      this.joue('clic', 0.7, null, 0.8);
+      this.souffle(0.35, null, 500, 3000, 0.35, 2);
+    }
+  }
+  caisse(p) {
+    this.joue('planche', 1, p, 0.8);
+    this.joue('plaqueL', 0.7, p, 1.1, { dans: 0.05 });
+    this.souffle(0.7, p, 300, 4600, 0.5, 1.2);
+  }
+  tombe(p) {
+    this.joue('bois', 0.9, p, 0.6, { dans: 1.05 });
+    this.corps(0.4, p, 120, 40, 0.2);
+  }
+  zap(p) {
+    const t = performance.now();
+    if (t - (this.zapT || 0) < 80) return;
+    this.zapT = t;
+    this.joue('zap', 0.4, p, R(0.9, 1.4));
+  }
+  choc(p) {
+    this.corps(0.9, p, 110, 28, 0.35);
+    this.joue('pierre', 0.7, p, 0.6);
+  }
+  mue(p) {
+    this.joue('phase', 0.7, p, R(0.7, 1));
+    this.joue('rebut', 0.5, p, 1.2);
+    this.souffle(0.6, p, 4200, 400, 0.4, 1.2);
+  }
+  sonar(p) {
+    this.souffle(0.8, p, 200, 3600, 0.8, 1.6);
+    this.corps(0.6, p, 90, 40, 0.6);
+  }
+  point(n) {
+    this.joue('clic', 0.3, null, n > 1 ? 1.5 : 1.1);
+  }
+  compte(fin) {
+    this.joue(fin ? 'plaqueL' : 'bois', fin ? 1 : 0.8, null, fin ? 1.1 : 0.9);
+    if (fin) this.souffle(0.7, null, 300, 4200, 0.4, 1);
+  }
+  anneau() {
+    this.souffle(0.8, null, 600, 5200, 0.28, 1.1);
+    this.joue('verreP', 0.4, null, R(1.1, 1.4));
+  }
+  achat() {
+    this.joue('pieces', 1, null, 1);
+    this.joue('metalM', 0.6, null, 1.2, { dans: 0.12 });
+    this.grain(0.4, null, 'cran', 0.3, 1800, { dans: 0.18 });
+  }
+  recompense(gros) {
+    this.joue('pieces', 0.9, null, gros ? 0.8 : 1.1);
+    this.joue('plaqueL', gros ? 0.8 : 0.4, null, 1.3, { dans: 0.08 });
+    if (gros) this.souffle(0.6, null, 300, 5000, 0.8, 1);
+  }
   mort(p) {
     this.grain(1, p, au(['cran', 'crepite', 'metal']), 0.5, R(500, 2600), { g: 14 });
     this.joue('rebut', 0.4, p, R(0.6, 1.1));

@@ -1,6 +1,6 @@
 // Salon en ligne : l'hôte calcule la partie, ses amis se connectent directement à lui (WebRTC).
 // Seul un code au hasard passe par le service public de mise en relation de PeerJS.
-export const PROTO = 3;
+export const PROTO = 4;
 const PRE = 'territoire-salon-',
   ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const newCode = () => [...crypto.getRandomValues(new Uint32Array(5))].map((n) => ABC[n % ABC.length]).join('');

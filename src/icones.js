@@ -1,6 +1,8 @@
 // Pictogrammes du jeu, dessinés au trait sur une grille de 24. Ceux des techniques et des tirs sont dans le fichier de chaque robot.
 import { PERSOS } from './robots/index.js';
+import { PICTOS } from './pictos.js';
 const P = {
+  ...PICTOS,
   sonar: '<path d="M12 21v-8M8.5 9.5a5 5 0 0 1 7 0M5.5 6.5a9.2 9.2 0 0 1 13 0"/><circle cx="12" cy="13" r="1.5"/>',
   leurre: '<path d="M4 9v6h4l5 4V5L8 9zM17 8.5c2 2 2 5 0 7M20 6c3.5 3.5 3.5 8.5 0 12"/>',
   territoire:
@@ -15,7 +17,9 @@ const P = {
   voix: '<path d="M4 9v6h4l5 4V5L8 9zM17 8.5c2 2 2 5 0 7"/>',
   oeil: '<path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0z"/><circle cx="12" cy="12" r="3"/>',
 };
-for (const k in PERSOS) for (const [n, d] of Object.entries(PERSOS[k].icones)) P[n === 'tir' ? 'tir_' + k : n] = d;
+for (const k in PERSOS)
+  for (const [n, d] of Object.entries(PERSOS[k].icones || {})) P[n === 'tir' ? 'tir_' + k : n] = d;
+export const connu = (k) => !!P[k];
 export function icone(k) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24');

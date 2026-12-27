@@ -19,6 +19,9 @@ import {
   mi,
 } from './arene.js';
 import { PERSOS, ORDRE, ACTIONS, TIRS, ZONES, RECUS } from './robots/index.js';
+import { NEUTRE, REGLES, calcule } from './cartes.js';
+import { etatInitial, pasAssaut, aTerre, butinDe, arrive, MESSAGES as M_ASSAUT } from './assaut.js';
+import { pasModes, mue, melange, MESSAGES as M_MODES } from './modes.js';
 import { H, clamp, dir, rng } from './robots/commun.js';
 export { dir, rng };
 export const VIT = 7,
@@ -33,8 +36,10 @@ export const VIT = 7,
   T_OUV = 1.5,
   PREP = 20,
   CACHE = 150; // cache-cache : secondes pour se cacher, puis pour chercher
+const RECUS2 = { ...M_ASSAUT, ...M_MODES }; // messages des modes
 export const videEntree = () => ({
   mx: 0,
+  my: 0,
   mz: 0,
   yaw: 0,
   pitch: 0,
@@ -74,13 +79,40 @@ export class Sim {
         moi: null,
         rnd: rng((Math.random() * 1e9) | 0),
         piles: PILES.map((p) => ({ x: p[0], y: p[1], z: p[2], t: 0 })),
+        niv: 1,
+        regles: [], // règles folles en cours
+        butin: [],
+        caisses: [],
+        col: null, // cercle de la Zone
       },
       o,
     );
+    this.regles0 = this.regles;
+    this.avecCaisses = ['solo', 'equipes', 'mue', 'zone', 'assaut'].includes(this.mode) && o.caisses !== 0;
+    if (this.mode === 'assaut') {
+      this.as = o.as || etatInitial(this);
+      this.but = this.duree = 1e9;
+      this.piles = this.piles.slice(0, 4);
+      this.arrive = (...a) => arrive(this, ...a);
+    }
+    if (this.mode === 'mue') this.suite ??= melange(this.rnd);
+    if (this.mode === 'course') {
+      this.piles = [];
+      this.duree = 1e9;
+    }
     if (this.mode === 'cache') {
       this.piles = [];
       this.duree = PREP + CACHE;
     }
+  }
+  /** deux camps : on ne se blesse pas entre soi */
+  get camps() {
+    return this.mode === 'equipes' || this.mode === 'assaut' || this.mode === 'cache' || !!this.eqs;
+  }
+  get grav() {
+    let g = GRAV;
+    for (const k of this.regles) g *= REGLES[k]?.r?.grav || 1;
+    return g;
   }
   get prep() {
     return this.mode === 'cache' && this.t < PREP;
@@ -132,15 +164,24 @@ export class Sim {
       arm: 0,
       bond: 0,
       vu: { n1: 0, n2: 0, ne: 0, nt: 0, np: 0, ng: 0 },
+      st: NEUTRE,
+      ech: 1,
+      co: 0, // série en cours
+      coT: 0,
       ...o,
     };
     p.role = p.eq;
+    calcule(this, p);
+    p.hp = p.max;
     this.J.set(id, p);
-    this.place(p);
+    if (p.en) {
+      this.pose(p, ...p.en);
+      p.inv = p.boss ? 1.2 : 0.25;
+    } else this.place(p);
     return p;
   }
   ennemi(a, b) {
-    return a !== b && (this.mode === 'solo' || a.eq !== b.eq);
+    return a !== b && (!this.camps || a.eq !== b.eq);
   }
   vivants() {
     return [...this.J.values()].filter((p) => !p.mort);
@@ -207,8 +248,9 @@ export class Sim {
       p.touche = 0.18;
       this.fxp({ t: 'hit', id: e.id, de: e.de, d: e.d, src: e.s, x: p.x, y: p.y + 1, z: p.z, fort: e.f });
     } else if (e.k === 'mort' && p) {
-      p.mort = 3;
+      p.mort = p.foe ? 0.9 : 3;
       p.d++;
+      p.feuT = p.co = 0;
       p.mal = (p.mal || 0) + 1;
       p.bat = 0;
       p.hp = 0;
@@ -218,9 +260,16 @@ export class Sim {
       if (q && q !== p) {
         q.k++;
         q.serie++;
+        q.co = q.coT > 0 ? q.co + 1 : 1;
+        q.coT = 4.5;
+        if (this.as && p.foe) {
+          const v = p.boss ? 500 : p.copie ? 90 : PERSOS[p.kind].pts || 10;
+          this.as.pts += Math.round(v * (1 + Math.min(30, q.co - 1) * 0.1));
+        }
+        if (this.mode === 'mue') mue(this, q);
         q.mal = Math.max(0, (q.mal || 0) - 2);
       }
-      this.fxp({ t: 'mort', id: e.id, de: e.de, src: e.s, x: p.x, y: p.y, z: p.z });
+      this.fxp({ t: 'mort', id: e.id, de: e.de, src: e.s, te: e.te, co: q?.co, x: p.x, y: p.y, z: p.z });
     } else if (e.k === 'imp' && p) {
       if (p.own) {
         if (e.set) {
@@ -250,7 +299,7 @@ export class Sim {
         z: e.z,
         r: R_TER,
         t: 0,
-        len: T_TER,
+        len: T_TER + p.st.terl,
         pris: 0,
         n: 0,
         s: e.s,
@@ -272,7 +321,8 @@ export class Sim {
       this.piles[e.i].t = 14;
       if (p) p.hp = e.hp;
       this.fxp({ t: 'pile', id: e.id, i: e.i });
-    } else if (e.k === 'soin' && p) {
+    } else if (e.k === 'pv' && p) p.hp = e.hp;
+    else if (e.k === 'soin' && p) {
       p.hp = e.hp;
       this.fxp({ t: 'soin', id: e.id, x: p.x, y: p.y, z: p.z });
     } else if (e.k === 'renvoi') {
@@ -291,7 +341,12 @@ export class Sim {
       const q = this.J.get(e.de);
       if (q) q.k++;
       this.fxp({ t: 'trouve', id: e.id, de: e.de, x: p.x, y: p.y, z: p.z });
+    } else if (e.k === 'feu' && p) p.feuT = e.t;
+    else if (e.k === 'bouc' && p) {
+      p.bouT = 14 / Math.max(1, p.st.bouc);
+      this.fxp({ t: 'bouc', id: e.id });
     } else if (RECUS[e.k]) RECUS[e.k](this, e);
+    else if (RECUS2[e.k]) RECUS2[e.k](this, e);
     else if (e.k === 'fin') {
       this.etat = 'fin';
       this.gagnant = e.g;
@@ -314,36 +369,133 @@ export class Sim {
       d *= B.L.dgt;
       if (!p.bot || p.bot.humain) d *= 1 - Math.min(B.L.doux, 0.1 * (p.mal || 0));
     }
+    // cartes de celui qui frappe : le tir (base) et les techniques ne grandissent pas pareil
+    const st = q && q !== p ? q.st : NEUTRE,
+      base = !o.sec && (o.base ?? this.cours?.base);
+    let crit = 0;
+    if (!o.sec) {
+      d *= st.dgt * (base ? st.base : s === 'mouchette' ? st.moud : st.tech);
+      d *= (1 + Math.min(30, q?.co || 0) * st.suite) * (1 + (q ? st.rage * (1 - q.hp / q.max) : 0));
+      if (st.zero && p.gel > 0) d *= 1 + st.zero;
+      if (base && st.crit && this.rnd() < st.crit) {
+        d *= st.critk;
+        crit = 1;
+      }
+    }
+    d *= p.st.recu;
+    const enc = PERSOS[p.kind].encaisse;
+    if (enc) d = enc(this, p, d, q, base);
     if (this.ter?.id === p.id) d *= 0.55;
     if (p.arm > 0) d *= 0.3;
+    if (p.st.bouc && !(p.bouT > 0) && d > 1) {
+      this.dit({ k: 'bouc', id: p.id });
+      if (p.st.fort) this.forteresse(p);
+      return false;
+    }
     d = Math.round(d * 10) / 10;
-    const hp = Math.max(0, p.hp - d);
-    this.dit({ k: 'hit', id: p.id, de, d, hp, s, f: o.fort ? 1 : 0 });
+    let hp = Math.max(0, p.hp - d);
+    if (st.exec && hp > 0 && hp < p.max * (p.boss ? 0.05 : st.exec)) hp = 0;
+    const vrai = p.hp - hp;
+    this.dit({ k: 'hit', id: p.id, de, d, hp, s, f: crit ? 2 : o.fort ? 1 : 0 });
     if (q) {
-      q.jauge = this.ter?.id === q.id ? 0 : Math.min(100, q.jauge + d * 0.34 * (B && !B.humain ? B.L.jauge : 1));
+      q.jauge =
+        this.ter?.id === q.id
+          ? 0
+          : Math.min(
+              100,
+              q.jauge + Math.min(d, vrai) * 0.34 * st.jauge * (this.as ? 0.42 : 1) * (B && !B.humain ? B.L.jauge : 1),
+            );
     }
     if (this.ter?.id !== p.id) p.jauge = Math.min(100, p.jauge + d * 0.2);
     if (this.ter && this.ter.id === p.id) {
       this.ter.pris += d;
-      if (this.ter.pris >= 60) this.dit({ k: 'terfin', c: 1 });
+      if (this.ter.pris >= Math.max(60, p.boss ? p.max * 0.12 : 0)) this.dit({ k: 'terfin', c: 1 });
     }
     if (hp <= 0) {
-      this.dit({ k: 'mort', id: p.id, de, s });
+      this.tue(p, q, s, !o.sec && !base && s !== 'mouchette');
       const m = this.score(q);
-      if (m >= this.but) this.dit({ k: 'fin', g: this.mode === 'equipes' ? q.eq : q.id });
+      if (m >= this.but && this.etat === 'jeu') this.dit({ k: 'fin', g: this.camps ? q.eq : q.id });
     }
+    if (q && q !== p && !o.sec) this.effets(p, q, d, base, crit, hp <= 0);
     return true;
+  }
+  /** démonte un robot, et ce que cela déclenche (hôte) */
+  tue(p, q, s, tech) {
+    if (p.mort) return;
+    this.dit({ k: 'mort', id: p.id, de: q ? q.id : p.id, s, te: tech ? 1 : 0 });
+    if (this.as && p.foe) butinDe(this, p, q);
+    PERSOS[p.kind].meurt?.(this, p, q, s);
+    if (!q || q === p || q.mort) return;
+    const st = q.st;
+    if (st.vamp) this.dit({ k: 'soin', id: q.id, hp: Math.min(q.max, q.hp + st.vamp) });
+    if (st.reset && this.rnd() < st.reset) {
+      if (q.c1 > q.c2) q.c1 = 0;
+      else q.c2 = 0;
+    }
+    if (st.mort) {
+      this.dit({ k: 'ecl', x: arr(p.x), y: arr(p.y + 0.7), z: arr(p.z), r: 3 });
+      this.autour(p.x, p.y + mi(p), p.z, 3, (r) => {
+        if (r !== p && this.ennemi(q, r)) this.blesse(r, st.mort, q.id, 'boum', { sec: 1 });
+      });
+    }
+  }
+  /** ce que les cartes ajoutent à un coup réussi (hôte). mort : la cible vient de tomber */
+  effets(p, q, d, base, crit, mort) {
+    const st = q.st;
+    // pointes : seulement contre qui frappe de près
+    if (p.st.epine && !p.mort && H(q.x - p.x, q.y - p.y, q.z - p.z) < 3 + (q.ech || 1))
+      this.blesse(q, p.st.epine, p.id, 'epine', { sec: 1 });
+    if (!base) return;
+    if (st.expl) {
+      this.dit({ k: 'ecl', x: arr(p.x), y: arr(p.y + mi(p)), z: arr(p.z), r: 1.9, c: st.volcan ? 2 : 1 });
+      this.autour(p.x, p.y + mi(p), p.z, 2.5, (r) => {
+        if (r === p || !this.ennemi(q, r)) return;
+        this.blesse(r, d * st.expl, q.id, 'eclats', { sec: 1 });
+        if (st.volcan) this.brule(r, q);
+      });
+    }
+    if (st.arc && (crit || !st.orage || this.rnd() < 0.5)) {
+      const L = this.vivants()
+        .filter((r) => r !== p && this.ennemi(q, r) && H(r.x - p.x, r.y - p.y, r.z - p.z) < 5.5)
+        .slice(0, st.arc);
+      if (L.length) {
+        this.dit({ k: 'lien', c: '#8fd8ff', L: [p, ...L].map((r) => [arr(r.x), arr(r.y + mi(r)), arr(r.z)]) });
+        for (const r of L) this.blesse(r, d * 0.35, q.id, 'arcs', { sec: 1 });
+      }
+    }
+    if (mort) return;
+    if (st.feu) this.brule(p, q);
+    if (st.gel && !(p.gel > 0.3)) this.dit({ k: 'gel', id: p.id, t: st.gel });
+  }
+  brule(p, q) {
+    if (p.mort) return;
+    p.feuD = Math.max(p.feuT > 0 ? p.feuD || 0 : 0, q.st.feu);
+    p.feuDe = q.id;
+    if (!(p.feuT > 1.6)) this.dit({ k: 'feu', id: p.id, t: 3 });
+  }
+  /** onde de choc d'une carte autour d'un robot (hôte) */
+  choc(p, r, d, s, pousse = 9) {
+    this.autour(p.x, p.y + mi(p), p.z, r, (q, l) => {
+      if (!this.ennemi(p, q)) return;
+      this.blesse(q, d * (1 - (l / (r + 0.5)) * 0.35), p.id, s, { sec: 1 });
+      const m = Math.max(0.6, H(q.x - p.x, q.z - p.z));
+      this.impulsion(q, ((q.x - p.x) / m) * pousse, 4, ((q.z - p.z) / m) * pousse);
+    });
+  }
+  forteresse(p) {
+    this.dit({ k: 'ecl', x: arr(p.x), y: arr(p.y + 0.9), z: arr(p.z), r: 4.5, c: 3 });
+    this.choc(p, 4.5, 40, 'fort', 14);
+    this.dit({ k: 'soin', id: p.id, hp: Math.min(p.max, p.hp + 15) });
   }
   score(q) {
     if (!q) return 0;
-    return this.mode === 'equipes'
-      ? [...this.J.values()].filter((p) => p.eq === q.eq).reduce((s, p) => s + p.k, 0)
-      : q.k;
+    const n = (p) => (this.mode === 'zone' ? p.pts || 0 : p.k);
+    return this.camps ? [...this.J.values()].filter((p) => p.eq === q.eq).reduce((s, p) => s + n(p), 0) : n(q);
   }
   impulsion(p, x, y, z, set = 0) {
     if (!this.auth || p.mort) return;
     const m = H(x, y, z),
-      k = m > 24 ? 24 / m : 1,
+      k = (m > 24 ? 24 / m : 1) * (set ? 1 : p.boss ? 0.2 : PERSOS[p.kind].masse || 1),
       R = (v) => Math.round(v * k * 100) / 100;
     this.dit({ k: 'imp', id: p.id, x: R(x), y: R(y), z: R(z), set });
   }
@@ -351,7 +503,7 @@ export class Sim {
     for (const p of this.vivants())
       if (p !== sauf) {
         const d = H(p.x - x, p.y + mi(p) - y, p.z - z);
-        if (d < r + 0.4) f(p, d);
+        if (d < r + 0.4 * (p.ech || 1)) f(p, d);
       }
   }
   // ---------------------------------------------------------------- actions
@@ -380,9 +532,11 @@ export class Sim {
     if (p.mort || this.etat !== 'jeu' || p.stun > 0) return;
     if (ge && p.anT > 0.6) this.agit(p, 'geste', { g: (this.rnd() * 5) | 0 });
     if (this.mode === 'cache') return this.veutCache(p, e, a);
-    if (e && p.esq <= 0 && (p.vol >= COUT_ESQ || !p.own)) this.agit(p, 'esquive');
+    if (e && p.esq <= 0 && (p.vol >= coutEsq(p) || !p.own)) this.agit(p, 'esquive');
     if (this.ouvre()) return;
-    if (a && p.c1 <= g) {
+    const c1 = p.c1,
+      c2 = p.c2;
+    if (a && P.a1 && p.c1 <= g) {
       if (P.a1.joue) P.a1.joue(this, p);
       else {
         p.c1 = P.a1.cd;
@@ -390,20 +544,23 @@ export class Sim {
       }
       p.t1 = 0;
     }
-    if (b && p.c2 <= g) {
+    if (b && P.a2 && p.c2 <= g) {
       if (P.a2.joue) P.a2.joue(this, p);
       else {
         p.c2 = P.a2.cd;
         this.agit(p, P.a2.i);
       }
     }
-    if (t && this.auth && p.jauge >= 100) this.territoire(p);
+    // carte Écho : la technique qui vient de partir repart un peu après
+    if (this.auth && p.st.echo && (p.c1 > c1 + 1 || p.c2 > c2 + 1) && this.rnd() < p.st.echo)
+      p.echo = { a: p.an, t: 0.5 };
+    if (t && this.auth && P.ter && p.jauge >= 100) this.territoire(p);
     if (pf && P.tir.rythme && p.coupT < P.tir.rythme.max) {
-      p.cf = P.tir.cad;
+      p.cf = P.tir.cad / p.st.cad;
       p.coupT = 0;
       this.agit(p, P.tir.rythme.parfait);
     } else if (i.tir && p.cf <= g * 0.3) {
-      p.cf = P.tir.cad * (lent ? lent.cadence : 1);
+      p.cf = (P.tir.cad / p.st.cad) * (lent ? lent.cadence : 1);
       p.coupT = 0;
       this.agit(p, 'tir');
     }
@@ -470,7 +627,7 @@ export class Sim {
   vise(p, d, max) {
     // point visé, posé sur la première surface, hors zone protégée
     const [dx, dy, dz] = dir(d.w, d.q),
-      o = [d.x, d.y + (d.l ? 0.56 : 1.5), d.z],
+      o = [d.x, d.y + (d.l ? 0.56 : 1.5) * (p.ech || 1), d.z],
       r = rayon(...o, dx * max, dy * max, dz * max),
       t = (r ? r.t : 1) * max - 0.1;
     return { x: o[0] + dx * t, y: o[1] + dy * t, z: o[2] + dz * t, r };
@@ -483,7 +640,7 @@ export class Sim {
       s = Math.sin(d.w),
       L = o.lat ?? 0.28;
     let x = d.x + c * L + dx * 0.5,
-      hm = d.l ? 0.46 : 1.36,
+      hm = (d.l ? 0.46 : 1.36) * (p.ech || 1),
       y = d.y + hm + dy * 0.5 + (o.dy || 0),
       z = d.z - s * L + dz * 0.5;
     // le tir part de la main mais converge vers le viseur
@@ -517,6 +674,14 @@ export class Sim {
       c: o.c,
       reb: T.reb || 0,
     };
+    // cartes du tireur, sur son tir seulement
+    if (this.enTir) {
+      t.base = 1;
+      t.g = p.st.gros;
+      t.r *= 1 + (p.st.gros - 1) * 0.8;
+      t.reb += p.st.reb;
+      t.perce = T.explose ? 0 : p.st.perce;
+    }
     this.tirs.push(t);
     return t;
   }
@@ -538,14 +703,39 @@ export class Sim {
       p.esq = 0.26;
       p.ex = d.dx;
       p.ez = d.dz;
-      if (p.own) p.vol = Math.max(0, p.vol - COUT_ESQ);
+      if (p.own) p.vol = Math.max(0, p.vol - coutEsq(p));
+      if (p.st.esq && this.auth) {
+        this.dit({ k: 'ecl', x: arr(p.x), y: arr(p.y + 0.8), z: arr(p.z), r: 3, c: 1 });
+        this.choc(p, 3, p.st.esq, 'ondesq');
+      }
       return fx({ dx: d.dx, dz: d.dz });
     }
     if (a === 'tir') {
       p.main = !p.main;
-      const t = PERSOS[p.kind].tir;
+      const t = PERSOS[p.kind].tir,
+        n0 = this.tirs.length;
+      this.enTir = 1;
+      this.cours = { base: 1 };
       if (t.lance) t.lance(this, p, d, R);
       else this.tire(p, t.projectile, d, { lat: p.main ? 0.3 : -0.3 });
+      this.enTir = 0;
+      this.cours = null;
+      // tir en éventail : copies du même tir, écartées de chaque côté
+      if (p.st.multi)
+        for (const q of this.tirs.slice(n0))
+          for (let i = 0; i < p.st.multi; i++) {
+            const a = 0.085 * (1 + (i >> 1)) * (i % 2 ? -1 : 1),
+              c = Math.cos(a),
+              s = Math.sin(a);
+            this.tirs.push({
+              ...q,
+              n: this.nid++,
+              vus: new Set(),
+              vx: q.vx * c + q.vz * s,
+              vz: -q.vx * s + q.vz * c,
+              d: q.d * 0.6,
+            });
+          }
       return fx({});
     }
     if (a === 'geste') {
@@ -648,6 +838,11 @@ export class Sim {
         au = t0 < tel && z.t >= tel;
       if (au) this.fxp({ t: 'zonehit', z });
       if (!this.auth || !o) continue;
+      if (z.suit && t0 < tel) {
+        z.x = o.x;
+        z.y = o.y;
+        z.z = o.z;
+      }
       const touche = (p, f) => this.blesse(p, z.d, z.id, (z.ter ? 'T' : '') + z.y0, { esquivable: 1, fort: f });
       const Z = ZONES[z.y0];
       if (!Z) continue;
@@ -678,9 +873,39 @@ export class Sim {
     return plafondSur(p.x, p.z, p.y + 1.5) > p.y + 4 || plafondSur(p.x, p.z, p.y + 1.5) >= SALLE.h;
   }
   // ---------------------------------------------------------------- déplacement
+  /** machines volantes : elles vont où elles veulent, sans gravité */
+  vole(p, dt) {
+    const i = p.inp,
+      v = VIT * PERSOS[p.kind].vit * p.st.vit * (p.gel > 0 ? 0.5 : 1) * (p.stun > 0 || this.etat !== 'jeu' ? 0 : 1),
+      c = Math.cos(i.yaw),
+      s = Math.sin(i.yaw),
+      k = 1 - Math.exp(-(p.libre > 0 ? 1 : 3.2) * dt);
+    p.libre = Math.max(0, (p.libre || 0) - dt);
+    p.vx += ((i.mx * c + i.mz * s) * v - p.vx) * k;
+    p.vz += ((-i.mx * s + i.mz * c) * v - p.vz) * k;
+    p.vy += (i.my * v - p.vy) * k;
+    for (const z of this.zones)
+      if (ZONES[z.y0]?.bouge && z.id !== p.id && this.ennemi(this.J.get(z.id) || p, p))
+        ZONES[z.y0].bouge(this, z, p, dt);
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+    p.y += p.vy * dt;
+    const h = HAUT * p.ech;
+    pousse(p, RAYON * p.ech, h);
+    const g = solSous(p.x, p.z, p.y + 0.3)[0] + 0.25;
+    if (p.y < g) {
+      p.y = g;
+      p.vy = Math.max(0, p.vy);
+    }
+    p.y = Math.min(p.y, plafondSur(p.x, p.z, p.y + h * 0.4) - h);
+    if (p.y < 0) p.y = 0.25;
+    p.ground = false;
+  }
   bouge(p, dt) {
+    if (PERSOS[p.kind].vole) return this.vole(p, dt);
     const i = p.inp,
       P = PERSOS[p.kind],
+      ec = Math.min(p.ech, 1.15), // un géant garde un corps qui passe partout
       c = Math.cos(i.yaw),
       s = Math.sin(i.yaw);
     let l = H(i.mx, i.mz),
@@ -696,6 +921,7 @@ export class Sim {
       v =
         VIT *
         P.vit *
+        p.st.vit *
         (lent ? lent.vitesse : 1) *
         (this.ter?.id === p.id ? 1.12 : 1) *
         (p.pl ? 0.66 : 1) *
@@ -709,7 +935,7 @@ export class Sim {
     p.vz += (tz - p.vz) * k;
     // repli : demandé, imposé par un plafond bas, ou automatique devant l'encoche d'un tiroir (qui guide le passage)
     let T = null;
-    for (const q of TIROIRS) {
+    for (const q of p.boss ? [] : TIROIRS) {
       const d = q.x - p.x;
       if (
         d < 1.7 &&
@@ -722,9 +948,9 @@ export class Sim {
       )
         T = q;
     }
-    p.pl = !!(i.pl || T || plafondSur(p.x, p.z, p.y + 0.3) < p.y + HAUT + 0.02);
-    const haut = p.pl ? HPLI : HAUT,
-      ray = p.pl ? RPLI : RAYON;
+    p.pl = !!(i.pl || T || plafondSur(p.x, p.z, p.y + 0.3) < p.y + HAUT * ec + 0.02);
+    const haut = (p.pl ? HPLI : HAUT) * ec,
+      ray = (p.pl ? RPLI : RAYON) * ec;
     if (p.esq > 0) {
       p.vx = p.ex * 21;
       p.vz = p.ez * 21;
@@ -740,11 +966,11 @@ export class Sim {
         this.fxp({ t: 'saut', id: p.id, x: p.x, y: p.y, z: p.z });
       } else if (!p.ground && (p.jetT = (p.jetT || 0) - dt) <= 0 && p.vol > 0 && p.esq <= 0) {
         p.jet = true;
-        p.vol = Math.max(0, p.vol - CONSO * (lent ? lent.vol : 1) * dt);
+        p.vol = Math.max(0, p.vol - (CONSO / p.st.vol) * (lent ? lent.vol : 1) * dt);
         p.vy += (JET - p.vy) * (1 - Math.exp(-7 * dt));
       }
     } else p.sautOk = false;
-    if (!p.jet && p.esq <= 0) p.vy -= GRAV * dt;
+    if (!p.jet && p.esq <= 0) p.vy -= this.grav * dt;
     if (T) {
       const u = Math.abs(p.x - T.x - 0.15) < 0.8;
       if (p.y < T.bas + 0.03 || (u && p.vy < 0)) p.vy = clamp((T.bas + 0.04 - p.y) * 10, -5, 6.5);
@@ -753,7 +979,7 @@ export class Sim {
     }
     p.vy = Math.max(p.vy, -26);
     p.volT = p.ground ? p.volT + dt : 0;
-    if (p.volT > 0.25) p.vol = Math.min(100, p.vol + RECUP * dt);
+    if (p.volT > 0.25) p.vol = Math.min(100, p.vol + RECUP * (0.5 + p.st.vol * 0.5) * dt);
     for (const z of this.zones)
       if (ZONES[z.y0]?.bouge && z.id !== p.id && this.ennemi(this.J.get(z.id) || p, p))
         ZONES[z.y0].bouge(this, z, p, dt);
@@ -820,21 +1046,30 @@ export class Sim {
     if (this.auth && this.etat === 'jeu' && this.t > this.duree) {
       const L = [...this.J.values()].sort((a, b) => this.score(b) - this.score(a));
       if (this.mode === 'cache') this.dit({ k: 'fin', g: 0 });
-      else this.dit({ k: 'fin', g: this.mode === 'equipes' ? L[0].eq : L[0].id });
+      else this.dit({ k: 'fin', g: this.camps ? L[0].eq : L[0].id });
     }
     for (const p of this.J.values()) {
       const P = PERSOS[p.kind],
         lent = this.ter && this.dansTer(p) && this.lent(p),
-        tech = lent ? lent.recharge : this.ter?.id === p.id ? 2 : 1;
-      for (const n of ['c1', 'c2', 'cf', 'esq', 'inv', 'renv', 'stun', 'fend', 'touche', 'gel'])
+        tech = (lent ? lent.recharge : this.ter?.id === p.id ? 2 : 1) * p.st.rech;
+      for (const n of ['c1', 'c2', 'cf', 'esq', 'inv', 'renv', 'stun', 'fend', 'touche', 'gel', 'coT', 'bouT'])
         if (p[n] > 0) p[n] -= dt * (n === 'c1' || n === 'c2' ? tech : 1);
       p.t1 += dt;
       p.anT += dt;
       p.coupT += dt;
+      if (p.coT <= 0) p.co = 0;
       P.pas?.(this, p, dt);
+      this.pasCartes(p, dt);
       if (p.mort) {
         p.mort -= dt;
-        if (this.auth && p.mort <= 0) {
+        if (p.foe) {
+          if (p.mort <= 0) this.J.delete(p.id);
+          continue;
+        }
+        if (this.auth && p.mort <= 0 && this.as) {
+          if (p.hors) p.mort = 0.6;
+          else aTerre(this, p);
+        } else if (this.auth && p.mort <= 0) {
           p.mort = 0;
           if (this.etat === 'jeu') {
             this.place(p);
@@ -844,11 +1079,14 @@ export class Sim {
         continue;
       }
       if (this.auth && this.etat === 'jeu' && this.mode !== 'cache' && this.ter?.id !== p.id)
-        p.jauge = Math.min(100, p.jauge + 0.95 * (p.bot && !p.bot.humain ? p.bot.L.jauge : 1) * dt);
+        p.jauge = Math.min(
+          100,
+          p.jauge + (this.as ? 0.45 : 0.95) * p.st.jauge * (p.bot && !p.bot.humain ? p.bot.L.jauge : 1) * dt,
+        );
       if (p.own || this.auth) this.veut(p);
       if (p.own) this.bouge(p, dt);
       P.apres?.(this, p);
-      if (this.auth && p.hp < p.max)
+      if (this.auth && p.hp < p.max && !p.foe)
         for (let i = 0; i < this.piles.length; i++) {
           const b = this.piles[i];
           if (b.t <= 0 && H(b.x - p.x, b.z - p.z) < 1.1 && Math.abs(b.y - p.y) < 1.6)
@@ -859,11 +1097,48 @@ export class Sim {
     for (const m of this.murs) m.t += dt;
     this.murs = this.murs.filter((m) => m.t < m.life && m.hp > 0);
     if (this.mode === 'cache') this.pasCache(dt);
+    if (this.as) pasAssaut(this, dt);
+    pasModes(this, dt);
     this.pasTirs(dt);
     this.pasTer(dt);
     this.pasZones(dt);
     for (const q of this.poles) q.t += dt;
     this.poles = this.poles.filter((q) => q.t < 6);
+  }
+  /** cartes qui agissent avec le temps : feu, autoréparation, écho, atterrissage */
+  pasCartes(p, dt) {
+    if (p.feuT > 0) {
+      p.feuT -= dt;
+      if (this.auth && !p.mort && (p.feuN = (p.feuN || 0) - dt) <= 0) {
+        p.feuN = 0.5;
+        this.blesse(p, (p.feuD || 5) * 0.5, p.feuDe, 'feu', { sec: 1 });
+      }
+    }
+    if (p.mort || !this.auth || this.etat !== 'jeu') return;
+    const st = p.st;
+    if (st.regen && p.hp < p.max && (p.regT = (p.regT || 0) + dt) > 1) {
+      p.regT = 0;
+      this.dit({ k: 'pv', id: p.id, hp: Math.min(p.max, p.hp + st.regen) });
+    }
+    if (p.echo && (p.echo.t -= dt) <= 0) {
+      const a = p.echo.a;
+      p.echo = null;
+      if (ACTIONS[a]) this.agit(p, a, { force: 1, c: 0 });
+    }
+    if (st.chute || p.boss) {
+      if (!p.ground) p.haut = Math.max(p.haut ?? p.y, p.y);
+      else if (p.haut !== undefined) {
+        const h = p.haut - p.y;
+        p.haut = undefined;
+        if (h > 1.3) {
+          const r = Math.min(7, 2.6 + h * 0.35) * (p.boss ? 1.1 : 1),
+            d = p.boss ? 9 : st.chute * (9 + Math.min(14, h) * 5);
+          this.dit({ k: 'ecl', x: arr(p.x), y: arr(p.y + 0.2), z: arr(p.z), r, c: 4 });
+          this.choc(p, r, d, 'chute');
+          if (st.meteore) this.dit({ k: 'soin', id: p.id, hp: Math.min(p.max, p.hp + 6) });
+        }
+      }
+    }
   }
   pasTirs(dt) {
     for (const t of this.tirs) {
@@ -904,7 +1179,7 @@ export class Sim {
       const dx = t.vx * dt,
         dy = t.vy * dt,
         dz = t.vz * dt,
-        M = this.murs.filter((m) => m.id !== t.id && (this.mode !== 'equipes' || m.eq !== o.eq));
+        M = this.murs.filter((m) => m.id !== t.id && (!this.camps || m.eq !== o.eq));
       let r = rayon(t.x, t.y, t.z, dx, dy, dz, M),
         f = r ? r.t : 1,
         cible = null;
@@ -915,8 +1190,9 @@ export class Sim {
           X = t.x + dx * u,
           Y = t.y + dy * u,
           Z = t.z + dz * u,
-          R = (p.pl ? 0.4 : 0.5) + t.r * (this.auth ? 1 : 0.8),
-          yy = clamp(Y, p.y + (p.pl ? 0.1 : 0.3), p.y + (p.pl ? 0.7 : 1.6));
+          e = p.ech || 1,
+          R = (p.pl ? 0.4 : 0.5) * Math.max(0.75, e) + t.r * (this.auth ? 1 : 0.8),
+          yy = clamp(Y, p.y + (p.pl ? 0.1 : 0.3) * e, p.y + (p.pl ? 0.7 : 1.6) * e);
         if (u <= f + 0.05 && H(X - p.x, Z - p.z) < R && Math.abs(Y - yy) < t.r + 0.15) {
           if (p.renv > 0 && !T.tenace) {
             if (this.auth) this.dit({ k: 'renvoi', id: p.id });
@@ -936,7 +1212,7 @@ export class Sim {
           f = Math.min(u, f);
           if (T.perce) {
             t.vus.add(p.id);
-            this.blesse(p, t.d, t.id, t.type, { fort: 1 });
+            this.blesse(p, t.d, t.id, t.type, { fort: 1, base: t.base });
             this.impulsion(p, t.vx * 0.6, 5, t.vz * 0.6);
             cible = null;
             f = r ? r.t : 1;
@@ -948,8 +1224,12 @@ export class Sim {
       t.y += dy * f;
       t.z += dz * f;
       if (cible) {
-        t.vie = 0;
         const j = t.type;
+        if (t.perce > 0) {
+          t.perce--;
+          t.vus.add(cible.id);
+        } else t.vie = 0;
+        this.cours = t;
         T.explose?.(this, o, t, cible);
         T.contact?.(this, o, t, cible);
         if (T.frappe) T.frappe(this, o, t, cible);
@@ -957,6 +1237,7 @@ export class Sim {
           if (T.gel) this.dit({ k: 'gel', id: cible.id, t: T.gel });
           T.apres?.(this, o, t, cible);
         }
+        this.cours = null;
         this.fxp({ t: 'impact', type: j, id: t.id, sur: cible.id, x: t.x, y: t.y, z: t.z, k: 'metal' });
       } else if (r && f === r.t && r.t <= 1) {
         if (t.reb > 0 && r.k !== 'bouclier') {
@@ -1006,4 +1287,6 @@ export class Sim {
     this.tirs = this.tirs.filter((t) => t.vie > 0);
   }
 }
-const MARCHE_BAS = 0.45;
+const MARCHE_BAS = 0.45,
+  arr = (v) => Math.round(v * 100) / 100,
+  coutEsq = (p) => (p.st.esqg ? 0 : COUT_ESQ / (0.5 + p.st.vol * 0.5));

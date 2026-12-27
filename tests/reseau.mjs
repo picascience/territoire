@@ -1,10 +1,11 @@
-// Vrai essai à deux : deux navigateurs séparés, un salon, une partie. node tests/reseau.mjs [adresse] [cache]
+// Vrai essai à deux : deux navigateurs séparés, un salon, une partie. node tests/reseau.mjs [adresse] [cache|assaut]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const cache = process.argv.includes('cache'),
-  PORT = cache ? 9421 : 9411,
+  assaut = process.argv.includes('assaut'),
+  PORT = cache ? 9421 : assaut ? 9431 : 9411,
   base = process.argv.slice(2).find((a) => a.startsWith('http')) || 'http://localhost:5192/',
   EDGE = process.env.NAVIGATEUR || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   photos = process.env.PHOTOS;
@@ -118,7 +119,8 @@ try {
   dit(true, 'ami arrivé par le lien');
   await A.photo('salon-hote.jpg');
   await B.photo('salon-ami.jpg');
-  if (cache) await A.js(clic('^Cache-cache$'));
+  await A.js(clic(cache ? '^Cache-cache' : assaut ? '^Assaut' : '^Chacun pour soi'));
+  await dors(400);
   await A.js(clic('Lancer|Commencer'));
   await Promise.all([A, B].map((q) => q.quand('window.JEU.S&&JEU.S.etat==="jeu"')));
   dit(true, 'partie lancée des deux côtés');
@@ -143,6 +145,48 @@ try {
     const f = `JEU.S.etat+' '+JEU.S.gagnant`;
     [a, b] = await Promise.all([A.js(f), B.js(f)]);
     dit(a === b && !a.startsWith('jeu'), 'même fin de partie : ' + a);
+    dit(!A.err.length && !B.err.length, 'aucune erreur ' + [...A.err, ...B.err].join(' | '));
+    throw 0;
+  }
+  if (assaut) {
+    // à deux contre les machines : mêmes machines, chacun choisit sa carte, la manche suivante part
+    await A.quand('JEU.S.as.ph==="combat"&&[...JEU.S.J.values()].some(p=>p.foe)', 20000);
+    await dors(1500);
+    const foes = `JSON.stringify([...JEU.S.J.values()].filter(p=>p.foe&&!p.mort).map(p=>p.id+p.kind).sort())`;
+    let a, b;
+    for (let i = 0; i < 6 && (!a || a !== b); i++) {
+      await dors(500);
+      [a, b] = await Promise.all([A.js(foes), B.js(foes)]);
+    }
+    dit(a === b, 'mêmes machines ' + a);
+    // les deux restent en vie le temps de l'essai ; l'hôte vide la manche
+    await A.js(
+      'window.__v=setInterval(()=>{const S=JEU.S;if(S?.as)for(const p of S.J.values())if(p.foe&&!p.mort)S.blesse(p,60,1,"eclat");else p.hp=p.max},300)||1',
+    );
+    await B.quand('!document.getElementById("cartes").hidden&&document.querySelectorAll(".carte").length>=2', 45000);
+    await A.js('clearInterval(window.__v)||1');
+    dit(true, "l'ami reçoit ses cartes");
+    await B.photo('assaut-ami.jpg');
+    await dors(700); // un appui trop rapide est ignoré exprès
+    await B.js('document.querySelector(".carte").click()||1');
+    if (process.env.SUIT)
+      for (let i = 0; i < 6; i++) {
+        await dors(1500);
+        const q =
+          'JSON.stringify([JEU.S.as,JEU.S.limite,JEU.S.etat,[...JEU.S.J.values()].map(p=>[p.id,p.kind,p.mort,p.offre,p.ca])])';
+        console.log(await A.js(q), await B.js(q));
+      }
+    await A.quand('JEU.S.as.m>=2', 45000);
+    await B.quand('JEU.S.as.m>=2', 5000);
+    const c = `JSON.stringify([...JEU.S.J.values()].filter(p=>!p.foe).map(p=>[p.id,p.ca,Math.round(p.max)]))`;
+    [a, b] = await Promise.all([A.js(c), B.js(c)]);
+    dit(a === b && Object.keys(JSON.parse(a)[1][1]).length === 1, 'manche 2 pour les deux, mêmes cartes ' + a);
+    await A.js(
+      'for(const p of JEU.S.J.values())if(!p.foe)p.auto=null;JEU.S.as.vies=0;window.__v=setInterval(()=>{for(const p of JEU.S.J.values())if(!p.foe&&!p.mort)JEU.S.blesse(p,50,0,"chute",{sec:1})},400)||1',
+    );
+    await B.quand('JEU.S.etat==="fin"&&/manche/i.test(document.getElementById("contenu").textContent)', 25000);
+    dit(await A.js('JEU.S.etat==="fin"'), 'fin et bilan des deux côtés');
+    await B.photo('assaut-fin.jpg');
     dit(!A.err.length && !B.err.length, 'aucune erreur ' + [...A.err, ...B.err].join(' | '));
     throw 0;
   }
